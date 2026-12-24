@@ -1,0 +1,12 @@
+[package]
+name = "ros-deskorder"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "reimaginedos_deskorder"
+path = "src/main.rs"
+
+[dependencies]
+windows = { workspace = true }

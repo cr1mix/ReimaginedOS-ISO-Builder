@@ -1,0 +1,300 @@
+import { M3, Icons, Icon, StateLayer } from "../../ui-kit/m3.slint";
+
+component QuickTile inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <string> detail;
+    in property <bool> on;
+    callback clicked;
+    height: 64px;
+    border-radius: M3.shape-lg;
+    background: root.on ? M3.primary-container : M3.surface-container-highest;
+    accessible-role: button;
+    accessible-label: root.label;
+    StateLayer { border-radius: root.border-radius; tint: root.on ? M3.on-primary-container : M3.on-surface; hovered: ta.has-hover; pressed: ta.pressed; }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 10px;
+        spacing: 12px;
+        VerticalLayout { alignment: center; Icon { source: root.icon; size: 22px; colorize: root.on ? M3.on-primary-container : M3.on-surface-variant; } }
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.label; color: root.on ? M3.on-primary-container : M3.on-surface; font-size: M3.label-large; font-weight: 600; overflow: elide; }
+            if root.detail != "": Text { text: root.detail; color: root.on ? M3.on-primary-container.with-alpha(0.8) : M3.on-surface-variant; font-size: M3.body-small; overflow: elide; }
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component SmallButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> on;
+    callback clicked;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: root.on ? M3.secondary-container : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    StateLayer { border-radius: 20px; hovered: ta.has-hover; pressed: ta.pressed; }
+    Icon { source: root.icon; size: 20px; colorize: root.on ? M3.on-secondary-container : M3.on-surface-variant; }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component Slider inherits Rectangle {
+    in-out property <float> value;
+    callback changed(float);
+    height: 32px;
+    property <length> pad: 10px;
+    property <length> track: self.width - 2 * pad;
+    accessible-role: slider;
+    accessible-value: round(root.value * 100);
+    Rectangle {
+        x: pad;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, root.track * root.value - 6px);
+        height: 16px;
+        border-radius: 8px;
+        background: M3.primary;
+    }
+    Rectangle {
+        x: pad + root.track * root.value + 6px;
+        y: (parent.height - self.height) / 2;
+        width: max(0px, root.track * (1 - root.value) - 6px);
+        height: 16px;
+        border-radius: 8px;
+        background: M3.secondary-container;
+    }
+    Rectangle {
+        x: pad + root.track * root.value - 2px;
+        y: 2px;
+        width: 4px;
+        height: parent.height - 4px;
+        border-radius: 2px;
+        background: M3.primary;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.value = clamp((self.mouse-x - pad) / root.track, 0, 1);
+                root.changed(root.value);
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.value = clamp((self.mouse-x - pad) / root.track, 0, 1);
+                root.changed(root.value);
+            }
+        }
+        scroll-event(e) => {
+            root.value = clamp(root.value + (e.delta-y > 0 ? 0.02 : -0.02), 0, 1);
+            root.changed(root.value);
+            accept
+        }
+    }
+}
+
+export component QuickWindow inherits Window {
+    title: "Quick settings";
+    no-frame: true;
+    background: M3.surface-container-low;
+    default-font-family: M3.font;
+
+    in property <string> net-label;
+    in property <string> net-detail;
+    in property <int> net;
+    in-out property <float> volume;
+    in property <bool> muted;
+    in property <bool> has-audio;
+    in property <string> device;
+    in property <int> battery: -1;
+    in property <bool> charging;
+    in property <string> battery-text;
+    callback tile(int);
+    callback volume-changed(float);
+    callback mute-clicked();
+    callback settings-clicked();
+    callback power-clicked();
+    callback closed();
+
+    Rectangle { border-width: 1px; border-color: M3.outline-variant.with-alpha(0.7); border-radius: 12px; }
+
+    forward-focus: qkeys;
+    qkeys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.closed(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 16px;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 10px;
+                QuickTile {
+                    horizontal-stretch: 1;
+                    icon: root.net == 2 ? Icons.wifi : root.net == 1 ? Icons.lan : Icons.wifi-off;
+                    label: root.net-label;
+                    detail: root.net-detail;
+                    on: root.net != 0;
+                    clicked => { root.tile(0); }
+                }
+                QuickTile { horizontal-stretch: 1; icon: Icons.bluetooth; label: "Bluetooth"; detail: "Devices"; clicked => { root.tile(1); } }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                QuickTile { horizontal-stretch: 1; icon: Icons.brightness-medium; label: "Display"; detail: "Night light, scale"; clicked => { root.tile(2); } }
+                QuickTile { horizontal-stretch: 1; icon: Icons.bolt; label: "Power mode"; detail: "Sleep, battery"; clicked => { root.tile(4); } }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                QuickTile { horizontal-stretch: 1; icon: Icons.volume-up; label: "Sound"; detail: root.has-audio ? "Output devices" : "No output device"; clicked => { root.tile(3); } }
+                QuickTile { horizontal-stretch: 1; icon: Icons.visibility; label: "Accessibility"; detail: "Contrast, text size"; clicked => { root.tile(5); } }
+            }
+            Rectangle { height: 4px; }
+            HorizontalLayout {
+                spacing: 4px;
+                SmallButton {
+                    icon: !root.has-audio || root.muted ? Icons.volume-off : root.volume < 0.01 ? Icons.volume-mute : root.volume < 0.5 ? Icons.volume-down : Icons.volume-up;
+                    label: root.muted ? "Unmute" : "Mute";
+                    on: root.muted;
+                    clicked => { root.mute-clicked(); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Slider {
+                        value <=> root.volume;
+                        changed(v) => { root.volume-changed(v); }
+                    }
+                }
+                Text {
+                    width: 36px;
+                    text: root.has-audio ? "\{round(root.volume * 100)}" : "–";
+                    color: M3.on-surface-variant;
+                    font-size: M3.label-large;
+                    vertical-alignment: center;
+                    horizontal-alignment: right;
+                }
+            }
+            if root.device != "": HorizontalLayout { padding-left: 50px; Text { text: root.device; color: M3.on-surface-variant; font-size: M3.body-small; overflow: elide; } }
+            Rectangle { height: 1px; background: M3.outline-variant; }
+            HorizontalLayout {
+                spacing: 4px;
+                if root.battery >= 0: HorizontalLayout {
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Icon {
+                            size: 20px;
+                            source: root.charging ? Icons.battery-charging-full : root.battery >= 90 ? Icons.battery-full : root.battery >= 60 ? Icons.battery-6-bar
+                                : root.battery >= 35 ? Icons.battery-4-bar : root.battery >= 15 ? Icons.battery-2-bar : Icons.battery-0-bar;
+                        }
+                    }
+                    Text { text: root.battery-text; color: M3.on-surface; font-size: M3.body-medium; vertical-alignment: center; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                SmallButton { icon: Icons.settings; label: "Settings"; clicked => { root.settings-clicked(); } }
+                SmallButton { icon: Icons.power-settings-new; label: "Power"; clicked => { root.power-clicked(); } }
+            }
+        }
+    }
+}
+
+export struct DayCell { day: int, current: bool, today: bool }
+
+export component CalendarWindow inherits Window {
+    title: "Calendar";
+    no-frame: true;
+    background: M3.surface-container-low;
+    default-font-family: M3.font;
+
+    in property <string> long-date;
+    in property <string> time;
+    in property <string> month-title;
+    in property <[string]> weekdays;
+    in property <[DayCell]> days;
+    callback prev-month();
+    callback next-month();
+    callback today();
+    callback settings-clicked();
+    callback closed();
+
+    Rectangle { border-width: 1px; border-color: M3.outline-variant.with-alpha(0.7); border-radius: 12px; }
+
+    forward-focus: ckeys;
+    ckeys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { root.closed(); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.PageUp) { root.prev-month(); return accept; }
+            if (e.text == Key.RightArrow || e.text == Key.PageDown) { root.next-month(); return accept; }
+            if (e.text == Key.Home) { root.today(); return accept; }
+            reject
+        }
+        VerticalLayout {
+            padding: 20px;
+            spacing: 6px;
+            Text { text: root.time; color: M3.on-surface; font-size: 36px; font-family: M3.font-display; }
+            Text { text: root.long-date; color: M3.primary; font-size: M3.body-medium; }
+            Rectangle { height: 8px; }
+            HorizontalLayout {
+                spacing: 4px;
+                Rectangle {
+                    horizontal-stretch: 1;
+                    StateLayer { border-radius: 16px; hovered: tta.has-hover; pressed: tta.pressed; }
+                    Text { x: 8px; text: root.month-title; color: M3.on-surface; font-size: M3.title-small; font-weight: 600; vertical-alignment: center; height: parent.height; }
+                    tta := TouchArea { clicked => { root.today(); } }
+                }
+                SmallButton { icon: Icons.chevron-left; label: "Previous month"; clicked => { root.prev-month(); } }
+                SmallButton { icon: Icons.chevron-right; label: "Next month"; clicked => { root.next-month(); } }
+            }
+            Rectangle {
+                height: 7 * 40px;
+                property <length> cw: self.width / 7;
+                for w[i] in root.weekdays: Text {
+                    x: i * parent.cw;
+                    y: 0;
+                    width: parent.cw;
+                    height: 40px;
+                    text: w;
+                    color: M3.on-surface-variant;
+                    font-size: M3.body-small;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                for d[i] in root.days: Rectangle {
+                    x: mod(i, 7) * parent.cw + (parent.cw - 36px) / 2;
+                    y: 40px + floor(i / 7) * 40px + 2px;
+                    width: 36px;
+                    height: 36px;
+                    border-radius: 18px;
+                    background: d.today ? M3.primary : transparent;
+                    Text {
+                        text: d.day;
+                        color: d.today ? M3.on-primary : d.current ? M3.on-surface : M3.on-surface-variant.with-alpha(0.45);
+                        font-size: M3.body-medium;
+                        font-weight: d.today ? 700 : 400;
+                    }
+                }
+            }
+            Rectangle { height: 1px; background: M3.outline-variant; }
+            HorizontalLayout {
+                alignment: end;
+                Rectangle {
+                    height: 40px;
+                    width: sl.preferred-width;
+                    border-radius: 20px;
+                    StateLayer { border-radius: 20px; tint: M3.primary; hovered: sta.has-hover; pressed: sta.pressed; }
+                    sl := HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        Text { text: "Date and time settings"; color: M3.primary; font-size: M3.label-large; font-weight: 600; vertical-alignment: center; }
+                    }
+                    sta := TouchArea { clicked => { root.settings-clicked(); } }
+                }
+            }
+        }
+    }
+}

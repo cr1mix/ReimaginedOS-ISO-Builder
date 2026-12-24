@@ -1,0 +1,40 @@
+<local:Page x:Class="ReimaginedOS.IsoBuilder.DonePage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:ReimaginedOS.IsoBuilder">
+    <StackPanel>
+        <TextBlock x:Name="Heading" Style="{StaticResource Headline}" />
+        <TextBlock x:Name="Note" Style="{StaticResource BodyText}" Margin="0,4,0,20" />
+        <StackPanel x:Name="GoodPanel">
+            <Border Background="{StaticResource SecondaryContainer}" CornerRadius="24" Padding="28,24">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Show in folder" Style="{StaticResource FilledButton}" Click="Open_Click" VerticalAlignment="Center" Margin="24,0,0,0" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="FileText" Style="{StaticResource Title}" Foreground="{StaticResource OnSecondaryContainer}" />
+                        <TextBlock x:Name="SizeText" Style="{StaticResource BodyText}" Foreground="{StaticResource OnSecondaryContainer}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+            <Border Style="{StaticResource FilledCard}" Padding="28,22" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="Install it" Style="{StaticResource TitleMedium}" />
+                    <TextBlock Style="{StaticResource BodyText}" Margin="0,8,0,0">
+                        Back up the drive you'll install to. Put the ISO on a USB stick of 8 GB or more with <Hyperlink NavigateUri="https://rufus.ie" RequestNavigate="Link_RequestNavigate" Foreground="{StaticResource Primary}">Rufus</Hyperlink>, with its Windows customisation options unticked, or copy it onto a <Hyperlink NavigateUri="https://www.ventoy.net" RequestNavigate="Link_RequestNavigate" Foreground="{StaticResource Primary}">Ventoy</Hyperlink> stick. Then start the PC from the stick.
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+            <Border Style="{StaticResource FilledCard}" Padding="28,16" Margin="0,12,0,0">
+                <DockPanel>
+                    <Button x:Name="CopyButton" DockPanel.Dock="Right" Content="Copy" Style="{StaticResource TextButton}" Click="Copy_Click" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="SHA-256" Style="{StaticResource Label}" />
+                        <TextBlock x:Name="HashText" Style="{StaticResource BodySmall}" FontFamily="{StaticResource Mono}" Margin="0,4,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+        <Border x:Name="BadCard" Style="{StaticResource FilledCard}">
+            <TextBlock x:Name="BadText" FontFamily="{StaticResource Mono}" FontSize="12" LineHeight="19" Foreground="{StaticResource OnSurface}" TextWrapping="Wrap" />
+        </Border>
+    </StackPanel>
+</local:Page>

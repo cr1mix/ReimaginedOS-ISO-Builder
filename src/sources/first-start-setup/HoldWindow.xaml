@@ -1,0 +1,21 @@
+<Window x:Class="ReimaginedOS.Setup.HoldWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ReimaginedOS" WindowStyle="None" ResizeMode="NoResize" WindowState="Maximized"
+        ShowInTaskbar="False" Background="{StaticResource Bg}" UseLayoutRounding="True">
+    <Grid>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image Source="/Assets/wordmark.png" Height="28" HorizontalAlignment="Center" />
+            <TextBlock x:Name="Status" Text="Getting things ready" Style="{StaticResource Lead}" HorizontalAlignment="Center" Margin="0,22,0,0" />
+            <StackPanel x:Name="Fallback" Visibility="Collapsed" Margin="0,24,0,0" HorizontalAlignment="Center">
+                <TextBlock Style="{StaticResource Caption}" TextAlignment="Center" MaxWidth="420" Margin="0,0,0,16"
+                           Text="Setup did not start. You can run it now (Windows will ask for permission) or go straight to the desktop and use the ToolBox later." />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button x:Name="DesktopButton" Content="Go to the desktop" Style="{StaticResource SecondaryButton}" Click="Desktop_Click" />
+                    <Button x:Name="RunButton" Content="Run setup" Style="{StaticResource PrimaryButton}" Margin="10,0,0,0" Click="Run_Click" />
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+        <TextBlock Text="made by cr1mix" Style="{StaticResource Caption}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,28" />
+    </Grid>
+</Window>

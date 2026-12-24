@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>reimaginedos_setup</AssemblyName>
+    <RootNamespace>ReimaginedOS.Setup</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\setup.ico</ApplicationIcon>
+    <DebugType>none</DebugType>
+    <Version>0.3.0</Version>
+    <Product>ReimaginedOS Setup</Product>
+    <Company>ReimaginedOS</Company>
+    <Copyright>ReimaginedOS and cr1mix, GPLv3 or later</Copyright>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Management" />
+    <Resource Include="Assets\wordmark.png" />
+    <Resource Include="Assets\art.jpg" />
+  </ItemGroup>
+</Project>

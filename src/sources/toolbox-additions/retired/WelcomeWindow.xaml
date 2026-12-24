@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="ReimaginedOS.ToolBox.Pages.WelcomeWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Welcome to ReimaginedOS">
+
+    <Grid x:Name="Root" Background="#FF050505">
+        <Image x:Name="Art" Source="ms-appx:///Assets/hero.jpg" Stretch="UniformToFill" Opacity="0.55" AutomationProperties.AccessibilityView="Raw" />
+        <Rectangle x:Name="Glow" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <RadialGradientBrush Center="0.5,1.1" RadiusX="0.8" RadiusY="0.75" GradientOrigin="0.5,1.1">
+                    <GradientStop Color="#88E5484D" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="1" />
+                </RadialGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#CC000000" Offset="0" />
+                    <GradientStop Color="#66000000" Offset="0.6" />
+                    <GradientStop Color="#AA000000" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <Grid x:Name="TitleBar" Height="40" VerticalAlignment="Top" Background="Transparent" />
+
+        <Grid MaxWidth="880" Margin="48,64,48,40">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid ColumnSpacing="16">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Image Source="ms-appx:///Assets/wordmark.png" Height="22" VerticalAlignment="Center" AutomationProperties.Name="ReimaginedOS" />
+                <StackPanel x:Name="Dots" Grid.Column="1" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+
+            <ContentControl x:Name="Step" Grid.Row="1" Margin="0,36,0,24" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                            IsTabStop="False">
+                <ContentControl.ContentTransitions>
+                    <TransitionCollection>
+                        <ContentThemeTransition HorizontalOffset="60" VerticalOffset="0" />
+                    </TransitionCollection>
+                </ContentControl.ContentTransitions>
+            </ContentControl>
+
+            <Grid Grid.Row="2" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FooterNote" VerticalAlignment="Center" Foreground="#99FFFFFF" TextWrapping="Wrap"
+                           Text="made by cr1mix · everything here can be changed later in the ReimaginedOS ToolBox" />
+                <Button x:Name="BackButton" Grid.Column="1" Content="Back" MinWidth="96" Click="Back_Click" />
+                <Button x:Name="NextButton" Grid.Column="2" Content="Next" MinWidth="140" Style="{StaticResource AccentButtonStyle}" Click="Next_Click" />
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

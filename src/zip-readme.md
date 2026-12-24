@@ -1,0 +1,81 @@
+# ReimaginedOS ISO Builder
+
+Builds a ReimaginedOS ISO on your own PC. The app downloads Windows 11 from Microsoft, checks it, and turns it into the edition you pick. No modified Windows files are shared here.
+
+## Editions
+
+| | Balanced | Extreme | Baremetal |
+|---|---|---|---|
+| ISO size | 4.9 GB | 2.6 GB | 1.7 GB |
+| Idle RAM | ~1.5 GB | ~0.9 GB | ~0.9 GB |
+| Idle processes | ~66 | ~49 | ~41 |
+| Windows Update | Yes | No | No |
+| Defender | Yes | No | No |
+
+Sizes and idle figures are from build 26300.9457, installed in a virtual machine with 4 GB of RAM.
+
+**Extreme and Baremetal are not for beginners.** They have no Windows Update, no Defender and no recovery partition. Pick them only if you can fix Windows yourself.
+
+### Custom
+
+Start from Balanced or Extreme and choose the apps, settings, wallpaper and account name yourself. With Extreme as the start there are fewer options, because its desktop doesn't use those parts.
+
+Windows then calls itself a Custom ISO. **There is no support for custom ISOs, and I'm not responsible for bugs in them.** The app, the ISO and the first start all say so.
+
+## What you need
+
+- Windows 11, 64-bit, 24H2 or newer
+- About 45 GB of free space on an NTFS drive, or 70 GB when the files come from the update servers
+- 8 GB of RAM. With 10 GB free, the app can use the faster compression
+- Administrator permission, only while the image is being built
+
+## How to use it
+
+1. Extract the whole zip.
+2. Start `ReimaginedOS ISO Builder.exe`.
+3. Pick an edition, or Custom and your options, then a Windows version. The app downloads the file from Microsoft.
+4. Press **Build the ISO** and wait 30 to 60 minutes. With less than 10 GB of RAM free it can take up to 90 minutes.
+5. Put the ISO on a USB stick with Rufus (untick its Windows customisation options) or Ventoy.
+
+## Windows versions
+
+| Choice | Where it comes from |
+|---|---|
+| 26H2, build 26300.9457 (recommended) | The ISO on Microsoft's download page, checked against its SHA-256 |
+| Newest build | The ESD that Microsoft's Media Creation Tool uses, checked against Microsoft's own list |
+| 24H2, build 26100.4349 | The Media Creation Tool ESD for 24H2 |
+| My own ISO | Any 64-bit English (United States) Windows 11 from 24H2 up, with Pro inside |
+
+ReimaginedOS is made and tested on 26300.9457.
+
+If Microsoft's page no longer offers build 26300.9457, the app gets the same build from Microsoft's update servers instead (UUP). It asks api.uupdump.net for the links, and every file has to match the SHA-256 list in `payload\uup`. This takes longer to download and build.
+
+## Is my Windows changed?
+
+No. The engine mounts a copy of the image in the work folder and edits only that. Registry changes go into the image's own registry files, which are loaded under `OFFLINE_` names, and the engine stops if a change points anywhere else. The work folder is deleted when the build ends.
+
+## Folders
+
+| Folder | What's in it |
+|---|---|
+| `engine` | The PowerShell scripts that build the image |
+| `payload` | What goes into the image: tools, settings, artwork |
+| `sources` | Source code of the ReimaginedOS programs in `payload`, under GPLv3 |
+| `licenses` | GPLv3 and the licenses of the parts I didn't write |
+
+## License
+
+There are two, and they cover different things.
+
+**The ISO Builder, the scripts that make the ISO, the ISO settings and the artwork: ReimaginedOS ISO Builder License.** See [LICENSE](LICENSE). In short:
+
+- You may use the app to build ReimaginedOS ISOs, with the options it offers.
+- You may not use this code to make your own ISO, with or without changes.
+- You may not change the app or customize it with other software.
+- An ISO that contains this code may only be built with the ReimaginedOS ISO Builder.
+
+**The programs inside the ISO (ToolBox, shell, apps, first-start setup, splash and warning screens) and the playbook: GPLv3 or later.** Their source is in `sources` and in the [ReimaginedOS repository](https://github.com/cr1mix/ReimaginedOS). You can use, change and share those under the GPL.
+
+Parts made by other people keep their own licenses, listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+
+Made by cr1mix. Not affiliated with Microsoft. You need your own Windows license.

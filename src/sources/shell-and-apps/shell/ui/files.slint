@@ -1,0 +1,445 @@
+import { M3, Icons, Icon, StateLayer } from "../../ui-kit/m3.slint";
+import { ListView } from "std-widgets.slint";
+
+export struct FileRow { name: string, icon: image, has-icon: bool, date: string, kind: string, size: string, selected: bool, cut: bool }
+export struct GridCell { index: int, name: string, icon: image, has-icon: bool, selected: bool, cut: bool }
+export struct GridRow { cells: [GridCell] }
+export struct NavItem { label: string, kind: int, header: bool, active: bool, detail: string }
+export struct Crumb { label: string, index: int }
+
+component NavIcon inherits Icon {
+    in property <int> kind;
+    source: kind == 0 ? Icons.home : kind == 1 ? Icons.desktop-windows : kind == 2 ? Icons.description : kind == 3 ? Icons.download
+        : kind == 4 ? Icons.image : kind == 5 ? Icons.music-note : kind == 6 ? Icons.movie : kind == 7 ? Icons.computer
+        : kind == 8 ? Icons.hard-drive : kind == 9 ? Icons.usb : kind == 10 ? Icons.delete : kind == 12 ? Icons.lan : Icons.folder;
+}
+
+component Btn inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> on;
+    callback clicked;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: root.on ? M3.secondary-container : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    StateLayer { border-radius: 20px; hovered: ta.has-hover && root.enabled; pressed: ta.pressed; }
+    Icon { source: root.icon; size: 20px; colorize: !root.enabled ? M3.on-surface.with-alpha(0.38) : root.on ? M3.on-secondary-container : M3.on-surface-variant; }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+component Header inherits Rectangle {
+    in property <string> text;
+    in property <bool> sorted;
+    in property <bool> desc;
+    in property <TextHorizontalAlignment> align: left;
+    callback clicked;
+    StateLayer { hovered: ta.has-hover; pressed: ta.pressed; }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        Text {
+            text: root.text;
+            color: root.sorted ? M3.primary : M3.on-surface-variant;
+            font-size: M3.label-medium;
+            font-weight: 600;
+            vertical-alignment: center;
+            horizontal-alignment: root.align;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        if root.sorted: VerticalLayout { alignment: center; Icon { source: root.desc ? Icons.arrow-downward : Icons.arrow-upward; size: 14px; colorize: M3.primary; } }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component FilesWindow inherits Window {
+    title: root.window-title;
+    icon: @image-url("../assets/files.svg");
+    min-width: 520px;
+    min-height: 360px;
+    background: M3.surface;
+    default-font-family: M3.font;
+    default-font-size: M3.body-medium;
+
+    in property <string> window-title: "Files";
+    in property <[Crumb]> crumbs;
+    in-out property <string> address;
+    in-out property <bool> editing-address;
+    in property <bool> can-back;
+    in property <bool> can-forward;
+    in property <bool> can-up;
+    in-out property <int> view;
+    in property <[FileRow]> rows;
+    in property <[GridRow]> grid;
+    in property <[NavItem]> nav;
+    in property <string> status;
+    in property <string> empty-text;
+    in property <bool> loading;
+    in property <int> sort-col;
+    in property <bool> sort-desc;
+    in-out property <string> filter;
+    in-out property <int> renaming: -1;
+    in-out property <string> rename-text;
+    in-out property <length> list-y;
+    out property <length> list-h: lv.visible-height;
+    out property <int> cols: max(1, floor((root.width - 240px - 24px) / 112px));
+    in property <bool> show-nav: root.width > 720px;
+
+    callback back();
+    callback forward();
+    callback up();
+    callback refresh();
+    callback navigate(string);
+    callback crumb-clicked(int);
+    callback nav-clicked(int);
+    callback nav-right-clicked(int);
+    callback row-clicked(int);
+    callback row-opened(int);
+    callback row-right-clicked(int);
+    callback background-clicked();
+    callback background-right-clicked();
+    callback header-clicked(int);
+    callback key(string, bool, bool, bool);
+    callback filter-changed(string);
+    callback view-changed(int);
+    callback rename-done(int, string);
+    callback rename-cancelled();
+    callback cols-changed(int);
+    callback more-clicked();
+    callback new-folder();
+
+    changed cols => { root.cols-changed(root.cols); }
+
+    public function focus-list() { keys.focus(); }
+    public function start-rename(i: int, text: string) {
+        root.rename-text = text;
+        root.renaming = i;
+    }
+    public function edit-address() {
+        root.editing-address = true;
+        addr.focus();
+        addr.select-all();
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (root.renaming >= 0) { return reject; }
+            if (e.modifiers.control && (e.text == "l" || e.text == "L")) { root.edit-address(); return accept; }
+            if (e.modifiers.control && (e.text == "f" || e.text == "F")) { search.focus(); return accept; }
+            root.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt);
+            accept
+        }
+
+        VerticalLayout {
+            x: 0; y: 0; width: root.width; height: root.height;
+            Rectangle {
+                height: 60px;
+                background: M3.surface-container;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 12px;
+                    spacing: 2px;
+                    VerticalLayout { alignment: center; Btn { icon: Icons.arrow-back; label: "Back (Alt+Left)"; enabled: root.can-back; clicked => { root.back(); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.arrow-forward; label: "Forward (Alt+Right)"; enabled: root.can-forward; clicked => { root.forward(); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.arrow-upward; label: "Up (Alt+Up)"; enabled: root.can-up; clicked => { root.up(); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.refresh; label: "Refresh (F5)"; clicked => { root.refresh(); } } }
+                    Rectangle { width: 6px; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 40px;
+                                border-radius: 20px;
+                                background: M3.surface-container-highest;
+                                border-width: root.editing-address ? 2px : 0px;
+                                border-color: M3.primary;
+                                if !root.editing-address: TouchArea {
+                                    clicked => { root.edit-address(); }
+                                }
+                                if !root.editing-address: HorizontalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    spacing: 0px;
+                                    alignment: start;
+                                    for c[i] in root.crumbs: HorizontalLayout {
+                                        if i > 0: VerticalLayout { alignment: center; Icon { source: Icons.chevron-right; size: 16px; colorize: M3.on-surface-variant; } }
+                                        Rectangle {
+                                            width: ct.preferred-width + 12px;
+                                            height: 32px;
+                                            y: 4px;
+                                            border-radius: 16px;
+                                            StateLayer { border-radius: 16px; hovered: cta.has-hover; pressed: cta.pressed; }
+                                            ct := Text {
+                                                text: c.label;
+                                                color: i == root.crumbs.length - 1 ? M3.on-surface : M3.on-surface-variant;
+                                                font-size: M3.body-medium;
+                                                font-weight: i == root.crumbs.length - 1 ? 600 : 400;
+                                            }
+                                            cta := TouchArea { clicked => { root.crumb-clicked(c.index); } }
+                                        }
+                                    }
+                                }
+                                addr := TextInput {
+                                    x: 16px;
+                                    width: parent.width - 32px;
+                                    y: 0; height: parent.height; vertical-alignment: center;
+                                    visible: root.editing-address;
+                                    text <=> root.address;
+                                    color: M3.on-surface;
+                                    font-size: M3.body-medium;
+                                    single-line: true;
+                                    selection-background-color: M3.primary.with-alpha(0.35);
+                                    accepted => { root.editing-address = false; root.navigate(self.text); keys.focus(); }
+                                    key-pressed(e) => {
+                                        if (e.text == Key.Escape) { root.editing-address = false; keys.focus(); return accept; }
+                                        reject
+                                    }
+                                    changed has-focus => { if (!self.has-focus) { root.editing-address = false; } }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { width: 8px; }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: min(240px, root.width * 0.25);
+                            height: 40px;
+                            border-radius: 20px;
+                            background: M3.surface-container-highest;
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                VerticalLayout { alignment: center; Icon { source: Icons.search; size: 18px; } }
+                                Rectangle {
+                                    horizontal-stretch: 1;
+                                    search := TextInput {
+                                        y: 0; height: parent.height; vertical-alignment: center;
+                                        width: parent.width;
+                                        text <=> root.filter;
+                                        color: M3.on-surface;
+                                        font-size: M3.body-medium;
+                                        single-line: true;
+                                        edited => { root.filter-changed(self.text); }
+                                        key-pressed(e) => {
+                                            if (e.text == Key.Escape) { self.text = ""; root.filter-changed(""); keys.focus(); return accept; }
+                                            if (e.text == Key.DownArrow || e.text == Key.Return) { keys.focus(); return accept; }
+                                            reject
+                                        }
+                                    }
+                                    if root.filter == "": Text { text: "Filter"; color: M3.on-surface-variant; font-size: M3.body-medium; vertical-alignment: center; height: parent.height; }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { width: 4px; }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.view-list; label: "Details"; on: root.view == 0; clicked => { root.view = 0; root.view-changed(0); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.grid-view; label: "Icons"; on: root.view == 1; clicked => { root.view = 1; root.view-changed(1); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.create-new-folder; label: "New folder (Ctrl+Shift+N)"; clicked => { root.new-folder(); } } }
+                    VerticalLayout { alignment: center; Btn { icon: Icons.more-vert; label: "More"; clicked => { root.more-clicked(); } } }
+                }
+            }
+
+            HorizontalLayout {
+                vertical-stretch: 1;
+                if root.show-nav: Rectangle {
+                    width: 232px;
+                    background: M3.surface-container-low;
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 0px;
+                        for n[i] in root.nav: Rectangle {
+                            height: n.header ? 36px : 40px;
+                            border-radius: 20px;
+                            background: n.active ? M3.secondary-container : transparent;
+                            if n.header: Text {
+                                x: 16px;
+                                text: n.label;
+                                color: M3.on-surface-variant;
+                                font-size: M3.title-small;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                                height: parent.height;
+                            }
+                            if !n.header: StateLayer { border-radius: 20px; hovered: nta.has-hover; pressed: nta.pressed; }
+                            if !n.header: HorizontalLayout {
+                                padding-left: 16px;
+                                padding-right: 16px;
+                                spacing: 12px;
+                                VerticalLayout { alignment: center; NavIcon { kind: n.kind; size: 20px; colorize: n.active ? M3.on-secondary-container : M3.on-surface-variant; } }
+                                Text { text: n.label; color: n.active ? M3.on-secondary-container : M3.on-surface; font-size: M3.label-large; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                if n.detail != "": Text { text: n.detail; color: M3.on-surface-variant; font-size: M3.label-small; vertical-alignment: center; }
+                            }
+                            nta := TouchArea {
+                                enabled: !n.header;
+                                clicked => { root.nav-clicked(i); }
+                                pointer-event(e) => {
+                                    if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.nav-right-clicked(i); }
+                                }
+                            }
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: M3.surface;
+                    VerticalLayout {
+                        if root.view == 0: Rectangle {
+                            height: 32px;
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 20px;
+                                Header { horizontal-stretch: 1; text: "Name"; sorted: root.sort-col == 0; desc: root.sort-desc; clicked => { root.header-clicked(0); } }
+                                Header { width: 170px; text: "Date modified"; sorted: root.sort-col == 1; desc: root.sort-desc; clicked => { root.header-clicked(1); } }
+                                Header { width: 150px; text: "Type"; sorted: root.sort-col == 2; desc: root.sort-desc; clicked => { root.header-clicked(2); } }
+                                Header { width: 90px; text: "Size"; align: right; sorted: root.sort-col == 3; desc: root.sort-desc; clicked => { root.header-clicked(3); } }
+                            }
+                            Rectangle { y: parent.height - 1px; height: 1px; background: M3.outline-variant; }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            TouchArea {
+                                clicked => { keys.focus(); root.background-clicked(); }
+                                pointer-event(e) => {
+                                    if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { keys.focus(); root.background-right-clicked(); }
+                                }
+                            }
+                            lv := ListView {
+                                width: parent.width;
+                                height: parent.height;
+                                content-y <=> root.list-y;
+                                visible: root.view == 0;
+                                for r[i] in root.rows: Rectangle {
+                                    height: 36px;
+                                    Rectangle {
+                                        x: 6px;
+                                        width: parent.width - 12px;
+                                        border-radius: M3.shape-sm;
+                                        background: r.selected ? M3.secondary-container : transparent;
+                                        StateLayer { border-radius: M3.shape-sm; hovered: rta.has-hover; pressed: rta.pressed; }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 18px;
+                                        padding-right: 14px;
+                                        spacing: 0px;
+                                        opacity: r.cut ? 0.5 : 1;
+                                        HorizontalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 10px;
+                                            VerticalLayout { alignment: center; Image { source: r.icon; width: 20px; height: 20px; image-rendering: smooth; } }
+                                            Text { text: r.name; color: r.selected ? M3.on-secondary-container : M3.on-surface; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+                                        }
+                                        Text { width: 170px; text: r.date; color: M3.on-surface-variant; font-size: M3.body-small; vertical-alignment: center; overflow: elide; }
+                                        Text { width: 150px; text: r.kind; color: M3.on-surface-variant; font-size: M3.body-small; vertical-alignment: center; overflow: elide; }
+                                        Text { width: 90px; text: r.size; color: M3.on-surface-variant; font-size: M3.body-small; vertical-alignment: center; horizontal-alignment: right; }
+                                    }
+                                    rta := TouchArea {
+                                        clicked => { keys.focus(); root.row-clicked(i); }
+                                        double-clicked => { root.row-opened(i); }
+                                        pointer-event(e) => {
+                                            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { keys.focus(); root.row-right-clicked(i); }
+                                        }
+                                    }
+                                    if root.renaming == i: Rectangle {
+                                        x: 44px;
+                                        width: min(parent.width - 60px, 420px);
+                                        height: 32px;
+                                        y: 2px;
+                                        background: M3.surface-container-highest;
+                                        border-radius: M3.shape-xs;
+                                        border-width: 2px;
+                                        border-color: M3.primary;
+                                        ri := TextInput {
+                                            x: 8px;
+                                            width: parent.width - 16px;
+                                            y: 0; height: parent.height; vertical-alignment: center;
+                                            text <=> root.rename-text;
+                                            color: M3.on-surface;
+                                            single-line: true;
+                                            init => { self.focus(); self.select-all(); }
+                                            accepted => { root.rename-done(i, self.text); keys.focus(); }
+                                            key-pressed(e) => {
+                                                if (e.text == Key.Escape) { root.rename-cancelled(); keys.focus(); return accept; }
+                                                reject
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            gv := ListView {
+                                width: parent.width;
+                                height: parent.height;
+                                visible: root.view == 1;
+                                for g in root.grid: HorizontalLayout {
+                                    height: 116px;
+                                    padding-left: 12px;
+                                    alignment: start;
+                                    for c in g.cells: Rectangle {
+                                        width: 112px;
+                                        height: 112px;
+                                        Rectangle {
+                                            x: 4px;
+                                            y: 4px;
+                                            width: parent.width - 8px;
+                                            height: parent.height - 8px;
+                                            border-radius: M3.shape-md;
+                                            background: c.selected ? M3.secondary-container : transparent;
+                                            StateLayer { border-radius: M3.shape-md; hovered: gta.has-hover; pressed: gta.pressed; }
+                                        }
+                                        VerticalLayout {
+                                            padding-top: 12px;
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            spacing: 6px;
+                                            alignment: start;
+                                            opacity: c.cut ? 0.5 : 1;
+                                            HorizontalLayout { alignment: center; Image { source: c.icon; width: 48px; height: 48px; image-fit: contain; image-rendering: smooth; } }
+                                            Text {
+                                                text: c.name;
+                                                color: c.selected ? M3.on-secondary-container : M3.on-surface;
+                                                font-size: M3.body-small;
+                                                horizontal-alignment: center;
+                                                wrap: word-wrap;
+                                                overflow: elide;
+                                                height: 32px;
+                                            }
+                                        }
+                                        gta := TouchArea {
+                                            clicked => { keys.focus(); root.row-clicked(c.index); }
+                                            double-clicked => { root.row-opened(c.index); }
+                                            pointer-event(e) => {
+                                                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { keys.focus(); root.row-right-clicked(c.index); }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            if root.rows.length == 0: Text {
+                                y: 48px;
+                                width: parent.width;
+                                text: root.loading ? "Loading…" : root.empty-text;
+                                color: M3.on-surface-variant;
+                                font-size: M3.body-medium;
+                                horizontal-alignment: center;
+                            }
+                        }
+                        Rectangle {
+                            height: 28px;
+                            background: M3.surface-container-low;
+                            Text { x: 16px; text: root.status; color: M3.on-surface-variant; font-size: M3.body-small; vertical-alignment: center; height: parent.height; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

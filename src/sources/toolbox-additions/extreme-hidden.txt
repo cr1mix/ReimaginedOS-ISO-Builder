@@ -1,0 +1,29 @@
+# ToolBox cards hidden on ReimaginedOS Extreme (one card id per line, without the numeric section prefix).
+# Extreme ships without Defender and with a stripped component store: Windows Update cannot install anything there,
+# and Defender cannot be turned back on or restored. Balanced shows every card.
+Updates/Update
+Updates/Driver-Updates
+Updates/Update-Pause-2050
+Updates/No-Forced-Update-Reboots
+Security/Defender
+Security/Defender-Delete
+Security/Defender-Restore
+Privacy/SmartScreen
+# Extreme runs the ReimaginedOS Shell, not Explorer's taskbar and Start (user, 2026-12-18: curated per edition):
+# these cards change Explorer's taskbar, Start or context menu, which Extreme never shows.
+Taskbar/Centered-Taskbar
+Taskbar/Chat-Button
+Taskbar/Combine-Taskbar-Buttons
+Taskbar/Copilot-Button
+Taskbar/Seconds-In-Clock
+Taskbar/Task-View-Button
+Taskbar/Taskbar-End-Task
+Taskbar/Taskbar-Search
+Taskbar/Widgets-Button
+Taskbar/Small-Taskbar-Buttons
+Explorer/Classic-Context-Menu
+Explorer/Start-Menu-Alternative
+Explorer/Web-Search-In-Start
+# Extreme ships without the Windows Search indexer and SearchHost
+Explorer/SearchHost-Restore
+Services/Search

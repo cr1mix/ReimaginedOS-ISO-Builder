@@ -1,0 +1,48 @@
+<Window x:Class="ReimaginedOS.IsoBuilder.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="ReimaginedOS ISO Builder" Width="1180" Height="780" MinWidth="1080" MinHeight="740"
+        WindowStartupLocation="CenterScreen" Icon="/Assets/app.ico" Background="{StaticResource Surface}" UseLayoutRounding="True"
+        FontFamily="{StaticResource Body}" Foreground="{StaticResource OnSurface}" StateChanged="Window_StateChanged" Closing="Window_Closing">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="36" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Grid x:Name="Root">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="256" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+        <Border Background="{StaticResource SurfaceLow}" CornerRadius="0,24,24,0">
+            <DockPanel Margin="12,28,12,20">
+                <Image DockPanel.Dock="Top" Source="/Assets/wordmark.png" Width="176" HorizontalAlignment="Left" Margin="16,0,0,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                <TextBlock DockPanel.Dock="Top" Text="ISO Builder" Style="{StaticResource BodyText}" Margin="16,8,0,32" />
+                <Button DockPanel.Dock="Bottom" Style="{StaticResource TextButton}" Content="License" HorizontalAlignment="Left" Margin="4,4,0,-8" Click="License_Click" />
+                <TextBlock x:Name="PlaceText" DockPanel.Dock="Bottom" Style="{StaticResource BodySmall}" Margin="16,0,8,0" />
+                <StackPanel x:Name="Steps" />
+            </DockPanel>
+        </Border>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions><RowDefinition Height="48" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <Button Style="{StaticResource WindowButton}" Content="&#xE921;" Click="Minimize_Click" AutomationProperties.Name="Minimize" />
+                <Button x:Name="MaxButton" Style="{StaticResource WindowButton}" Content="&#xE922;" Click="Maximize_Click" AutomationProperties.Name="Maximize" />
+                <Button Style="{StaticResource WindowButton}" Content="&#xE8BB;" Click="Close_Click" AutomationProperties.Name="Close" />
+            </StackPanel>
+            <ContentControl x:Name="Host" Grid.Row="1" Margin="40,0,40,0" Focusable="False" />
+            <DockPanel Grid.Row="2" Margin="40,16,40,28" LastChildFill="False">
+                <Button x:Name="NextButton" DockPanel.Dock="Right" Style="{StaticResource FilledButton}" IsDefault="True" Click="Next_Click" />
+                <Button x:Name="BackButton" DockPanel.Dock="Right" Style="{StaticResource TextButton}" Margin="0,0,8,0" Click="Back_Click" />
+                <Button x:Name="ExtraButton" DockPanel.Dock="Left" Style="{StaticResource TextButton}" Margin="-12,0,0,0" Click="Extra_Click" />
+            </DockPanel>
+        </Grid>
+        <Grid x:Name="Scrim" Grid.ColumnSpan="2" Visibility="Collapsed" Background="#99000000">
+            <Border Background="{StaticResource SurfaceHigh}" CornerRadius="28" Padding="24" Width="440" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel>
+                    <TextBlock x:Name="DialogTitle" Style="{StaticResource Title}" FontSize="24" LineHeight="32" />
+                    <TextBlock x:Name="DialogText" Style="{StaticResource BodyText}" Margin="0,16,0,24" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="DialogNo" Style="{StaticResource TextButton}" Click="Dialog_Click" />
+                        <Button x:Name="DialogYes" Style="{StaticResource TextButton}" Margin="8,0,0,0" Click="Dialog_Click" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

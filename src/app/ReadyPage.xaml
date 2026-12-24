@@ -1,0 +1,12 @@
+<local:Page x:Class="ReimaginedOS.IsoBuilder.ReadyPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:ReimaginedOS.IsoBuilder">
+    <DockPanel>
+        <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource Headline}" />
+        <TextBlock x:Name="TimeNote" DockPanel.Dock="Top" Style="{StaticResource BodyText}" Margin="0,4,0,20" />
+        <StackPanel x:Name="Checks" DockPanel.Dock="Top" />
+        <TextBlock x:Name="Error" DockPanel.Dock="Top" Style="{StaticResource BodyText}" Foreground="{StaticResource Primary}" Margin="0,12,0,0" />
+        <Grid />
+    </DockPanel>
+</local:Page>

@@ -1,0 +1,53 @@
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+$ErrorActionPreference = 'SilentlyContinue'
+$Label = '#{{LABEL}}'
+$Primary = '#{{PRIMARY}}'
+$Services = [ordered]@{
+#{{SERVICES}}
+}
+$base = 'HKLM:\SYSTEM\CurrentControlSet\Services'
+$bk = 'HKLM:\SOFTWARE\ReimaginedOS\ToolBox\ServiceBackup\#{{KEY}}'
+$scName = @{ 0 = 'boot'; 1 = 'system'; 2 = 'auto'; 3 = 'demand'; 4 = 'disabled' }
+function Get-Start([string]$s) { (Get-ItemProperty -LiteralPath "$base\$s" -Name Start -ErrorAction SilentlyContinue).Start }
+function Set-Start([string]$s, [int]$v) {
+    sc.exe config $s start= $($scName[$v]) | Out-Null
+    if ((Get-Start $s) -ne $v) { Set-ItemProperty -LiteralPath "$base\$s" -Name Start -Value $v -Type DWord -Force }
+}
+
+if ($Mode -eq 'Status') {
+    $v = Get-Start $Primary
+    'DET|svc_' + $Primary.ToLower() + '|' + $(if ($null -eq $v -or $v -eq 4) { 'off' } else { 'on' })
+    exit 0
+}
+if ($null -eq (Get-Start $Primary)) {
+    Write-Output "$Label is not part of this Windows installation ($Primary is missing)."
+    exit 1
+}
+
+if ($Mode -eq 'On') {
+    $saved = Get-ItemProperty -LiteralPath $bk
+    foreach ($s in $Services.Keys) {
+        if ($null -eq (Get-Start $s)) { continue }
+        $v = if ($null -ne $saved.$s) { [int]$saved.$s } else { [int]$Services[$s] }
+        Set-Start $s $v
+    }
+    Remove-Item -LiteralPath $bk -Recurse -Force
+#{{ON}}
+    if ((Get-Start $Primary) -eq 2) { sc.exe start $Primary | Out-Null }
+    if ((Get-Start $Primary) -eq 4) { Write-Output "$Label could not be turned on."; exit 1 }
+    Write-Output 'Services set back to their start type (Windows default)'
+} else {
+    if (-not (Test-Path $bk)) { New-Item -Path $bk -Force | Out-Null }
+    $saved = Get-ItemProperty -LiteralPath $bk
+    foreach ($s in $Services.Keys) {
+        $v = Get-Start $s
+        if ($null -eq $v) { continue }
+        if ($v -ne 4 -and $null -eq $saved.$s) { Set-ItemProperty -LiteralPath $bk -Name $s -Value $v -Type DWord -Force }
+        Set-Start $s 4
+        sc.exe stop $s | Out-Null
+    }
+#{{OFF}}
+    if ((Get-Start $Primary) -ne 4) { Write-Output "$Label could not be turned off."; exit 1 }
+    Write-Output 'Services disabled and stopped'
+}
+exit 0

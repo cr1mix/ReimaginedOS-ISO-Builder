@@ -1,0 +1,160 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace ReimaginedOS.IsoBuilder
+{
+    public abstract class Page : UserControl
+    {
+        protected Session Session { get; private set; }
+        protected MainWindow Shell { get; private set; }
+        public string NextText { get; protected set; } = "Continue";
+        public string BackText { get; protected set; } = "Back";
+        public string ExtraText { get; protected set; }
+        public bool CanNext { get; protected set; } = true;
+
+        public void Attach(MainWindow shell, Session session) { Shell = shell; Session = session; }
+        public virtual void Enter() { }
+        public virtual void Next() => Shell.Go(1);
+        public virtual void Back() => Shell.Go(-1);
+        public virtual void Extra() { }
+        public virtual bool Busy => false;
+        public virtual bool Applies => true;
+        public virtual Task<bool> ConfirmCloseAsync() => Task.FromResult(true);
+        protected void Refresh() => Shell.UpdateButtons();
+        protected static Visibility When(bool shown) => shown ? Visibility.Visible : Visibility.Collapsed;
+        protected Brush Paint(string key) => (Brush)FindResource(key);
+        protected Style Look(string key) => (Style)FindResource(key);
+    }
+
+    public partial class MainWindow : Window
+    {
+        private static readonly string[] StepNames = { "Edition", "Options", "Windows version", "Check", "Build", "Done" };
+        private static readonly string[] StepIcons = { "\uE80A", "\uE9E9", "\uE896", "\uE9D5", "\uE90F", "\uE73E" };
+        private readonly Page[] _pages;
+        private readonly Session _session = new Session();
+        private TaskCompletionSource<bool> _dialog;
+        private bool _closing;
+        private int _index;
+
+        public MainWindow()
+        {
+            InitializeComponent();
+            _pages = new Page[] { new EditionPage(), new CustomPage(), new WindowsPage(), new ReadyPage(), new BuildPage(), new DonePage() };
+            foreach (var page in _pages) page.Attach(this, _session);
+            for (var i = 0; i < StepNames.Length; i++)
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                row.Children.Add(new TextBlock { Text = StepIcons[i], Style = (Style)FindResource("Icon"), Width = 24, TextAlignment = TextAlignment.Center });
+                row.Children.Add(new TextBlock { Text = StepNames[i], Style = (Style)FindResource("Label"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+                Steps.Children.Add(new Border { Height = 48, CornerRadius = new CornerRadius(24), Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 0, 4), Child = row });
+            }
+            Show(0);
+        }
+
+        private Page Current => _pages[_index];
+
+        public void Go(int by)
+        {
+            var index = _index + by;
+            while (!_pages[index].Applies) index += by;
+            Show(index);
+        }
+
+        public void UpdateSteps()
+        {
+            for (var i = 0; i < _pages.Length; i++) Steps.Children[i].Visibility = _pages[i].Applies ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        public void Show(int index)
+        {
+            _index = index;
+            Host.Content = Current;
+            for (var i = 0; i < StepNames.Length; i++)
+            {
+                var pill = (Border)Steps.Children[i];
+                pill.Background = i == index ? (Brush)FindResource("SecondaryContainer") : Brushes.Transparent;
+                foreach (TextBlock text in ((StackPanel)pill.Child).Children) text.Foreground = (Brush)FindResource(i == index ? "OnSecondaryContainer" : i < index ? "OnSurface" : "Outline");
+                ((TextBlock)((StackPanel)pill.Child).Children[0]).Text = i < index ? "\uE73E" : StepIcons[i];
+            }
+            UpdateSteps();
+            Current.Enter();
+            UpdateButtons();
+            Host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+        }
+
+        public void UpdateButtons()
+        {
+            Set(NextButton, Current.NextText);
+            NextButton.IsEnabled = Current.CanNext;
+            Set(BackButton, Current.BackText);
+            Set(ExtraButton, Current.ExtraText);
+            PlaceText.Text = $"Files go in {_session.Folder}\n{Session.Size(_session.FreeSpace)} free";
+        }
+
+        private static void Set(Button button, string text)
+        {
+            button.Content = text;
+            button.Visibility = text == null ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        public Task<bool> AskAsync(string title, string text, string yes, string no)
+        {
+            _dialog?.TrySetResult(false);
+            _dialog = new TaskCompletionSource<bool>();
+            DialogTitle.Text = title;
+            DialogText.Text = text;
+            Set(DialogYes, yes);
+            Set(DialogNo, no);
+            Scrim.Visibility = Visibility.Visible;
+            DialogYes.Focus();
+            return _dialog.Task;
+        }
+
+        private void Dialog_Click(object sender, RoutedEventArgs e)
+        {
+            Scrim.Visibility = Visibility.Collapsed;
+            _dialog.TrySetResult(sender == DialogYes);
+        }
+
+        private async void Window_Closing(object sender, CancelEventArgs e)
+        {
+            if (_closing || !Current.Busy) return;
+            e.Cancel = true;
+            await Task.Yield();
+            if (!await Current.ConfirmCloseAsync()) return;
+            _closing = true;
+            Close();
+        }
+
+        private async void License_Click(object sender, RoutedEventArgs e)
+        {
+            if (!await AskAsync("License",
+                "You can use this app to build ReimaginedOS ISOs, with the options it offers.\n\n" +
+                "You can't reuse its code or scripts to make your own ISO, change it, or customize it with other software. An ISO with this code may only be built with this app.\n\n" +
+                "The ToolBox, the shell and the apps inside the ISO are open source under the GPLv3.", "Read the license", "Close")) return;
+            var folder = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"payload\license"));
+            if (Directory.Exists(folder)) Process.Start("explorer.exe", "\"" + folder + "\"");
+        }
+
+        private void Next_Click(object sender, RoutedEventArgs e) => Current.Next();
+        private void Back_Click(object sender, RoutedEventArgs e) => Current.Back();
+        private void Extra_Click(object sender, RoutedEventArgs e) => Current.Extra();
+        private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+        private void Maximize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+        private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+        private void Window_StateChanged(object sender, EventArgs e)
+        {
+            var max = WindowState == WindowState.Maximized;
+            Root.Margin = max ? new Thickness(7) : new Thickness(0);
+            MaxButton.Content = max ? "\uE923" : "\uE922";
+        }
+    }
+}

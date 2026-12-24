@@ -1,0 +1,48 @@
+REIMAGINEDOS CREDITS
+
+Made by cr1mix.
+
+
+REIMAGINEDOS
+
+ISO Builder, engine, ISO settings, artwork     ReimaginedOS ISO Builder License
+ToolBox, shell, apps, first-start setup,
+splash and warning screens, playbook           GPLv3 or later
+
+The GPL source code is at github.com/cr1mix/ReimaginedOS and in the "sources"
+folder of the ISO Builder's code.
+
+
+WINDOWS 11
+
+Made by Microsoft and covered by Microsoft's own terms. ReimaginedOS is not
+affiliated with Microsoft.
+
+
+THIRD-PARTY PARTS
+
+These belong to the people who made them and keep their own licenses.
+
+Open-Shell                 MIT
+  Classic Start menu       github.com/Open-Shell/Open-Shell-Menu
+Slint                      GPLv3
+  Shell and app interface  slint.dev
+NVIDIA Profile Inspector   MIT
+  NVIDIA driver profile    github.com/Orbmu2k/nvidiaProfileInspector
+.NET, Windows App SDK      MIT and Microsoft software license terms
+  Used by the ToolBox      dotnet.microsoft.com
+Material Symbols           Apache License 2.0
+  Icons                    github.com/google/material-design-icons
+Rust libraries             Listed in rust-libraries.txt with their licenses
+
+Used by the ISO Builder, not installed with Windows:
+
+wimlib                     GPLv3 or later, library also LGPLv3 or later
+  Windows images           wimlib.net
+Microsoft Edge WebView2    BSD-style license
+  Microsoft's download page
+UUP dump                   uupdump.net
+  Links to files on Microsoft's update servers
+
+The full license texts are in the "Third-party" folder next to this file, and
+in the "licenses" folder of the ISO Builder.

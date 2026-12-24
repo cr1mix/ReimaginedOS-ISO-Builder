@@ -1,0 +1,180 @@
+import { M3 } from "../../ui-kit/m3.slint";
+
+export struct DeskIcon { name: string, icon: image, has-icon: bool, selected: bool, cut: bool }
+
+export component DesktopWindow inherits Window {
+    title: "Desktop";
+    no-frame: true;
+    background: root.bg;
+    default-font-family: M3.font;
+
+    in property <color> bg: #1A1110;
+    in property <image> wallpaper;
+    in property <bool> has-wallpaper;
+    in property <int> fit;
+    in property <[DeskIcon]> icons;
+    in property <length> area-height: root.height;
+    in property <bool> show-icons: true;
+    in-out property <int> renaming: -1;
+    in-out property <string> rename-text;
+    in-out property <int> focus-index: -1;
+
+    callback icon-clicked(int, bool, bool);
+    callback icon-opened(int);
+    callback icon-right-clicked(int);
+    callback background-clicked();
+    callback background-right-clicked();
+    callback key(string, bool, bool);
+    callback rename-done(int, string);
+    callback rename-cancelled();
+    callback band-select(length, length, length, length, int);
+
+    property <bool> band-on: false;
+    property <bool> band-moved: false;
+
+    public function start-rename(i: int, text: string) {
+        root.rename-text = text;
+        root.renaming = i;
+    }
+
+    if root.has-wallpaper && root.fit != 4: Image {
+        width: root.fit == 3 ? min(self.source.width * 1px, root.width) : root.width;
+        height: root.fit == 3 ? min(self.source.height * 1px, root.height) : root.height;
+        x: (root.width - self.width) / 2;
+        y: (root.height - self.height) / 2;
+        source: root.wallpaper;
+        image-fit: root.fit == 0 ? cover : root.fit == 1 ? contain : root.fit == 2 ? fill : contain;
+        image-rendering: smooth;
+    }
+    if root.has-wallpaper && root.fit == 4: Image {
+        width: root.width;
+        height: root.height;
+        source: root.wallpaper;
+        image-fit: preserve;
+        horizontal-tiling: repeat;
+        vertical-tiling: repeat;
+    }
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (root.renaming >= 0) { return reject; }
+            root.key(e.text, e.modifiers.control, e.modifiers.shift);
+            accept
+        }
+        property <int> rows: max(1, floor((root.area-height - 16px) / 100px));
+        bg := TouchArea {
+            clicked => {
+                keys.focus();
+                if (!root.band-moved) { root.background-clicked(); }
+            }
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.band-on = true; root.band-moved = false; }
+                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.left) { root.band-on = false; }
+                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { keys.focus(); root.background-right-clicked(); }
+            }
+            moved => {
+                if (root.band-on && root.show-icons) {
+                    if (!root.band-moved && (abs(self.mouse-x - self.pressed-x) > 4px || abs(self.mouse-y - self.pressed-y) > 4px)) {
+                        root.band-moved = true;
+                        keys.focus();
+                    }
+                    if (root.band-moved) {
+                        root.band-select(min(self.pressed-x, self.mouse-x), min(self.pressed-y, self.mouse-y),
+                            abs(self.mouse-x - self.pressed-x), abs(self.mouse-y - self.pressed-y), rows);
+                    }
+                }
+            }
+        }
+        if root.show-icons: Rectangle {
+            for it[i] in root.icons: Rectangle {
+                x: 8px + floor(i / rows) * 88px;
+                y: 8px + mod(i, rows) * 100px;
+                width: 84px;
+                height: 96px;
+                border-radius: M3.shape-sm;
+                background: it.selected ? M3.primary.with-alpha(0.30) : ta.has-hover ? #ffffff1f : transparent;
+                border-width: i == root.focus-index && !it.selected ? 1px : 0px;
+                border-color: #ffffff60;
+                opacity: it.cut ? 0.55 : 1;
+                VerticalLayout {
+                    padding-top: 6px;
+                    padding-left: 4px;
+                    padding-right: 4px;
+                    spacing: 4px;
+                    alignment: start;
+                    HorizontalLayout {
+                        alignment: center;
+                        Image { source: it.icon; width: 48px; height: 48px; image-rendering: smooth; }
+                    }
+                    if root.renaming != i: Rectangle {
+                        height: 34px;
+                        Text {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width;
+                            height: parent.height;
+                            text: it.name;
+                            color: #000000b0;
+                            font-size: M3.body-small;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: it.name;
+                            color: #ffffff;
+                            font-size: M3.body-small;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                            overflow: elide;
+                        }
+                    }
+                }
+                ta := TouchArea {
+                    clicked => { keys.focus(); root.icon-clicked(i, false, false); }
+                    double-clicked => { root.icon-opened(i); }
+                    pointer-event(e) => {
+                        if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { keys.focus(); root.icon-right-clicked(i); }
+                    }
+                }
+                if root.renaming == i: Rectangle {
+                    y: 58px;
+                    x: -10px;
+                    width: 104px;
+                    height: 40px;
+                    background: M3.surface-container-highest;
+                    border-radius: M3.shape-xs;
+                    border-width: 2px;
+                    border-color: M3.primary;
+                    input := TextInput {
+                        x: 6px;
+                        width: parent.width - 12px;
+                        y: 0; height: parent.height; vertical-alignment: center;
+                        text <=> root.rename-text;
+                        color: M3.on-surface;
+                        font-size: M3.body-small;
+                        single-line: true;
+                        horizontal-alignment: center;
+                        init => { self.focus(); self.select-all(); }
+                        accepted => { root.rename-done(i, self.text); }
+                        key-pressed(e) => {
+                            if (e.text == Key.Escape) { root.rename-cancelled(); return accept; }
+                            reject
+                        }
+                    }
+                }
+            }
+        }
+        if root.band-on && root.band-moved: Rectangle {
+            x: min(bg.pressed-x, bg.mouse-x);
+            y: min(bg.pressed-y, bg.mouse-y);
+            width: abs(bg.mouse-x - bg.pressed-x);
+            height: abs(bg.mouse-y - bg.pressed-y);
+            background: #0078d440;
+            border-width: 1px;
+            border-color: #3d9bffd0;
+        }
+    }
+}

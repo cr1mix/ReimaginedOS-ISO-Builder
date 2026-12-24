@@ -1,0 +1,209 @@
+import { M3, Icons, Icon, StateLayer } from "../../ui-kit/m3.slint";
+
+export struct TaskItem {
+    icon: image,
+    has-icon: bool,
+    title: string,
+    running: bool,
+    active: bool,
+    count: int,
+    flashing: bool,
+}
+
+export struct TrayItem { id: int, icon: image, tip: string }
+
+export global Status {
+    in property <int> net;
+    in property <int> vol;
+    in property <int> bat: -1;
+    in property <bool> charging;
+    in property <string> tip;
+}
+
+component BarButton inherits Rectangle {
+    in property <bool> active;
+    in property <bool> highlight;
+    in property <string> label;
+    out property <bool> hovered: ta.has-hover;
+    callback clicked;
+    callback double-clicked;
+    callback right-clicked(length, length);
+    callback middle-clicked;
+    border-radius: M3.shape-sm;
+    background: root.highlight ? M3.tertiary-container : root.active ? M3.on-surface.with-alpha(0.08) : transparent;
+    animate background { duration: M3.short; }
+    accessible-role: button;
+    accessible-label: root.label;
+    StateLayer { border-radius: root.border-radius; hovered: ta.has-hover; pressed: ta.pressed; }
+    @children
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        double-clicked => { root.double-clicked(); }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                root.right-clicked(self.mouse-x, self.mouse-y);
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) {
+                root.middle-clicked();
+            }
+        }
+    }
+}
+
+component Divider inherits Rectangle {
+    width: 9px;
+    Rectangle { x: 4px; width: 1px; height: 22px; background: M3.outline-variant; }
+}
+
+export component TaskbarWindow inherits Window {
+    title: "ReimaginedOS Taskbar";
+    no-frame: true;
+    background: M3.surface-container;
+    default-font-family: M3.font;
+
+    in property <[TaskItem]> tasks;
+    in property <[TrayItem]> tray;
+    in property <string> time;
+    in property <string> date;
+    in property <string> long-date;
+    in property <bool> start-open;
+    in property <bool> search-open;
+    in property <bool> status-open;
+    in property <bool> calendar-open;
+    in property <bool> full;
+    out property <length> content-width: lay.preferred-width;
+
+    callback start-clicked();
+    callback start-right-clicked(length);
+    callback search-clicked();
+    callback task-clicked(int);
+    callback task-right-clicked(int, length);
+    callback task-middle-clicked(int);
+    callback tray-clicked(int, int, length);
+    callback status-clicked(length);
+    callback clock-clicked(length);
+    callback show-desktop();
+    callback bar-right-clicked(length);
+
+    Rectangle { border-width: 1px; border-color: M3.outline-variant.with-alpha(0.7); border-radius: 12px; }
+
+    TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { root.bar-right-clicked(self.mouse-x); }
+        }
+    }
+
+    lay := HorizontalLayout {
+        alignment: center;
+        padding-left: 6px;
+        padding-right: 6px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        spacing: 2px;
+
+        start := BarButton {
+            width: 44px;
+            label: "Start";
+            active: root.start-open;
+            clicked => { root.start-clicked(); }
+            right-clicked(x, y) => { root.start-right-clicked(self.x + x); }
+            Image { source: @image-url("../assets/logo.png"); width: 24px; height: 24px; image-rendering: smooth; }
+        }
+        BarButton {
+            width: 44px;
+            label: "Search";
+            active: root.search-open;
+            clicked => { root.search-clicked(); }
+            Icon { source: Icons.search; size: 22px; colorize: M3.on-surface; }
+        }
+        if root.tasks.length > 0: Divider { }
+
+        for t[i] in root.tasks: BarButton {
+            width: 44px;
+            label: t.title;
+            active: t.active;
+            highlight: t.flashing && !t.active;
+            clicked => { root.task-clicked(i); }
+            right-clicked(x, y) => { root.task-right-clicked(i, self.x + x); }
+            middle-clicked => { root.task-middle-clicked(i); }
+            if t.has-icon: Image {
+                source: t.icon;
+                width: 24px;
+                height: 24px;
+                y: (parent.height - self.height) / 2 - 2px;
+                image-rendering: smooth;
+            }
+            if !t.has-icon: Icon { source: Icons.apps; size: 22px; colorize: M3.on-surface-variant; y: (parent.height - self.height) / 2 - 2px; }
+            if t.running: Rectangle {
+                y: parent.height - 5px;
+                height: 3px;
+                width: t.active ? 16px : 6px;
+                x: (parent.width - self.width) / 2 - (t.count > 1 && !t.active ? 4px : 0px);
+                border-radius: 1.5px;
+                background: t.active ? M3.primary : t.flashing ? M3.tertiary : M3.on-surface-variant;
+                animate width, x { duration: M3.medium; easing: ease-out; }
+            }
+            if t.running && t.count > 1 && !t.active: Rectangle {
+                y: parent.height - 5px;
+                height: 3px;
+                width: 6px;
+                x: (parent.width - self.width) / 2 + 4px;
+                border-radius: 1.5px;
+                background: M3.on-surface-variant.with-alpha(0.6);
+            }
+        }
+
+        if root.full: Divider { }
+        if root.full: tail := HorizontalLayout {
+            spacing: 2px;
+            for ti in root.tray: BarButton {
+                width: 32px;
+                label: ti.tip;
+                clicked => { root.tray-clicked(ti.id, 0, tail.x + self.x + self.width / 2); }
+                double-clicked => { root.tray-clicked(ti.id, 1, tail.x + self.x + self.width / 2); }
+                right-clicked(x, y) => { root.tray-clicked(ti.id, 2, tail.x + self.x + self.width / 2); }
+                middle-clicked => { root.tray-clicked(ti.id, 3, tail.x + self.x + self.width / 2); }
+                Image { source: ti.icon; width: 16px; height: 16px; image-rendering: smooth; }
+            }
+
+            status := BarButton {
+                width: st.preferred-width + 20px;
+                label: Status.tip;
+                active: root.status-open;
+                clicked => { root.status-clicked(tail.x + self.x + self.width); }
+                VerticalLayout { alignment: center; st := HorizontalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    Icon {
+                        size: 18px;
+                        colorize: M3.on-surface;
+                        source: Status.net == 2 ? Icons.wifi : Status.net == 1 ? Icons.lan : Icons.wifi-off;
+                    }
+                    Icon {
+                        size: 18px;
+                        colorize: M3.on-surface;
+                        source: Status.vol == 3 ? Icons.volume-up : Status.vol == 2 ? Icons.volume-down : Status.vol == 1 ? Icons.volume-mute : Icons.volume-off;
+                    }
+                    if Status.bat >= 0: Icon {
+                        size: 18px;
+                        colorize: M3.on-surface;
+                        source: Status.charging ? Icons.battery-charging-full : Status.bat >= 4 ? Icons.battery-full : Status.bat == 3 ? Icons.battery-6-bar
+                            : Status.bat == 2 ? Icons.battery-4-bar : Status.bat == 1 ? Icons.battery-2-bar : Icons.battery-0-bar;
+                    }
+                } }
+            }
+
+            BarButton {
+                width: max(ck.preferred-width, 56px) + 20px;
+                label: root.long-date + " " + root.time;
+                active: root.calendar-open;
+                clicked => { root.clock-clicked(tail.x + self.x + self.width); }
+                ck := VerticalLayout {
+                    alignment: center;
+                    Text { text: root.time; color: M3.on-surface; font-size: M3.label-large; horizontal-alignment: center; }
+                    Text { text: root.date; color: M3.on-surface-variant; font-size: M3.label-medium; horizontal-alignment: center; }
+                }
+            }
+        }
+    }
+}

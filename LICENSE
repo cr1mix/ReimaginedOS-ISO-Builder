@@ -1,0 +1,69 @@
+REIMAGINEDOS ISO BUILDER LICENSE
+Version 1.0, December 2026
+Copyright (c) 2026 cr1mix. All rights reserved.
+
+
+WHAT THIS LICENSE COVERS
+
+The ISO Builder app, the engine and scripts that make the ISO, the ISO
+settings and templates, and the ReimaginedOS artwork, name and logo. Below,
+"the ISO Builder" means all of these.
+
+You can read this code, but it is not open source. Being able to see it does
+not give you permission to use it.
+
+
+WHAT IT DOES NOT COVER
+
+The programs inside the ISO are open source under the GNU General Public
+License, version 3 or later: the ToolBox, the shell and its apps, the
+first-start setup, the splash and warning screens, and the ReimaginedOS
+playbook. You may use, change and share those under the GPL. Parts made by
+other people keep their own licenses. CREDITS.txt lists everything, and
+nothing in this license limits the rights those licenses give you.
+
+
+YOU MAY
+
+1. Use the official ReimaginedOS ISO Builder.
+2. Build ReimaginedOS ISOs with it, including Custom ISOs with the options
+   the app offers.
+3. Install those ISOs on PCs and virtual machines.
+4. Read the code to see what it does.
+5. Show it in videos, screenshots, reviews and articles.
+
+
+YOU MAY NOT, unless I give you written permission first
+
+1. Use code from the ISO Builder to make your own ISO, Windows image, image
+   debloater or builder.
+2. Make an ISO with this code using anything other than the official
+   ReimaginedOS ISO Builder.
+3. Change the ISO Builder, or use other software to customize, extend, patch
+   or drive it. The only customization allowed is what the app itself offers.
+4. Copy, rebrand, sell or redistribute the ISO Builder or any part of it.
+5. Remove or change the credits, the warnings or this license on an ISO, or
+   present a ReimaginedOS ISO as your own work.
+
+Breaking these rules ends your permission to use the ISO Builder.
+
+
+CUSTOM ISOS
+
+A Custom ISO is put together by the person who built it. It is not an official
+ReimaginedOS edition. I give no support for it and I am not responsible for
+bugs, lost files or anything else that goes wrong with it.
+
+
+NO WARRANTY
+
+The ISO Builder and the ISOs it makes are provided "as is", without warranty
+of any kind. As far as the law allows, I am not liable for any damage that
+comes from using them. Back up your files before you install.
+
+
+WINDOWS
+
+Windows belongs to Microsoft and is covered by Microsoft's own terms. This
+license gives you no rights to Windows, and you need your own Windows license.
+ReimaginedOS is not affiliated with Microsoft.
