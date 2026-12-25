@@ -1526,7 +1526,7 @@ function Invoke-Media([string]$format = 'Esd') {
         foreach ($f in 'setup.exe', 'lang.ini', 'idwbinfo.txt', 'cversion.ini') { Copy-Item "$($P.Iso)\sources\$f" "$($P.Media)\sources\$f" }
         Copy-Item "$($P.Iso)\sources\en-us\setup.exe.mui" "$($P.Media)\sources\en-us\setup.exe.mui"
     } else {
-        & robocopy.exe "$($P.Iso)\" $P.Media /E /NFL /NDL /NJH /NJS /A-:R /XF install.wim install.esd boot.wim | Out-Null
+        & robocopy.exe $P.Iso $P.Media /E /NFL /NDL /NJH /NJS /NP /R:5 /W:5 /A-:R /XF install.wim install.esd boot.wim | Out-Host
         if ($LASTEXITCODE -ge 8) { throw "robocopy failed ($LASTEXITCODE)" }
     }
     Copy-Item "$($P.Wim)\boot.wim" "$($P.Media)\sources\boot.wim"

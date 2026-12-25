@@ -3,7 +3,7 @@
 
   <p>
     <a href="https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases">
-      <img src="https://img.shields.io/badge/RELEASE-1.0.1-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.1">
+      <img src="https://img.shields.io/badge/RELEASE-1.0.2-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.2">
     </a>
     <img src="https://img.shields.io/badge/WINDOWS-11%20PRO-0d0d10?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 11 Pro">
     <img src="https://img.shields.io/badge/ARCH-AMD64-E5484D?style=for-the-badge" alt="Architecture">
@@ -108,7 +108,7 @@ Pick an edition and a Windows version. The app does the rest: download, check, b
 
 ## Getting started
 
-1. Download `ReimaginedOS-ISO-Builder-1.0.1.zip` from the [1.0.1 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.1) and extract all of it.
+1. Download `ReimaginedOS-ISO-Builder-1.0.2.zip` from the [1.0.2 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.2) and extract all of it.
 2. Start `ReimaginedOS ISO Builder.exe`.
 3. Pick an edition and a Windows version, then press **Build the ISO**. It takes 30 to 60 minutes, or up to 90 when little memory is free.
 4. Put the ISO on a USB stick with [Rufus](https://rufus.ie) (untick its Windows customisation options) or [Ventoy](https://www.ventoy.net).
@@ -139,6 +139,7 @@ You need your own Windows license to activate it.
 |---|---|
 | "Windows did not give the ISO a drive letter" | That was version 1.0.0. Get the newest version, it doesn't mount the ISO anymore |
 | Your ISO is too old | 23H2 and older don't work. Use 24H2, 25H2 or 26H2, or let the app download one |
+| "robocopy failed (16)" | The build folder has a space in its name. Fixed in 1.0.2, so get the newest version |
 | Someone has already changed this ISO | Use an ISO that comes straight from Microsoft, not one made by someone else or by the builder |
 | Something on this PC blocked the build | Restart the PC, pause the antivirus and build again |
 | The builder's own files are missing or damaged | Extract the whole zip again to a new folder, not inside OneDrive |
