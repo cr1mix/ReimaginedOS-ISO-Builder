@@ -27,10 +27,12 @@ namespace ReimaginedOS.IsoBuilder
         {
             string stage = args[1], edition = args[2], iso = args[3], work = args[4], output = args[5], name = args[6], log = args[7], cancelName = args[8];
             SetThreadExecutionState(0x80000000 | 0x00000001);
+            using (var single = new Mutex(false, @"Global\ReimaginedOS.IsoBuilder.Engine"))
             using (var writer = new StreamWriter(new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete), new UTF8Encoding(false)) { AutoFlush = true })
             {
                 try
                 {
+                    if (!Alone(single)) throw new InvalidOperationException("Another build is still running or cleaning up. Wait until it's done, then start again.");
                     var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
                         $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {Quote(Script)} -Stage {stage} -Edition {edition} -WorkDir {Quote(work)} -OutDir {Quote(output)} -OutName {Quote(name)}" +
                         (iso == "-" ? "" : $" -SourceIso {Quote(iso)}") + CustomArguments(args))
@@ -66,6 +68,12 @@ namespace ReimaginedOS.IsoBuilder
             }
         }
 
+        private static bool Alone(Mutex single)
+        {
+            try { return single.WaitOne(TimeSpan.FromSeconds(90)); }
+            catch (AbandonedMutexException) { return true; }
+        }
+
         private static string CustomArguments(string[] args)
         {
             if (args.Length < 14) return "";
@@ -76,7 +84,8 @@ namespace ReimaginedOS.IsoBuilder
         {
             if (!EventWaitHandle.TryOpenExisting(cancelName, System.Security.AccessControl.EventWaitHandleRights.Synchronize, out var cancel)) return;
             Process parent = null;
-            try { parent = Process.GetProcessById(parentId); } catch (ArgumentException) { }
+            try { parent = Process.GetProcessById(parentId); if (parent.HasExited) parent = null; }
+            catch (Exception ex) when (ex is ArgumentException || ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception) { parent = null; }
             new Thread(() =>
             {
                 while (!engine.HasExited)

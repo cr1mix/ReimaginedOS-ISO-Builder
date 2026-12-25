@@ -54,7 +54,7 @@ namespace ReimaginedOS.IsoBuilder
             new WindowsSource
             {
                 Kind = SourceKind.OwnFile, Title = "My own ISO", Suffix = "-own-iso",
-                Note = "24H2, 25H2 or 26H2. It has to be 64-bit, English (United States), with Pro inside."
+                Note = "An original Microsoft ISO of 24H2, 25H2 or 26H2, 64-bit, English (United States), with Pro inside."
             }
         };
 
@@ -104,8 +104,9 @@ namespace ReimaginedOS.IsoBuilder
 
             var list = new XmlDocument();
             list.Load(xml);
-            var file = list.SelectNodes("//File").Cast<XmlNode>().First(f => f["Architecture"]?.InnerText == "x64" && f["LanguageCode"]?.InnerText == "en-us" &&
+            var file = list.SelectNodes("//File").Cast<XmlNode>().FirstOrDefault(f => f["Architecture"]?.InnerText == "x64" && f["LanguageCode"]?.InnerText == "en-us" &&
                 f["Edition"]?.InnerText == "Professional" && f["FileName"].InnerText.Contains("CLIENTCONSUMER_RET"));
+            if (file == null) throw new InvalidDataException("Microsoft's list doesn't have this Windows right now. Pick the recommended version.");
             var build = Regex.Match(file["FileName"].InnerText, @"^\d+\.\d+").Value;
             source.Url = file["FilePath"].InnerText;
             source.Size = long.Parse(file["Size"].InnerText);

@@ -4,6 +4,8 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -80,11 +82,15 @@ namespace ReimaginedOS.IsoBuilder
         public static string Start(Session session)
         {
             if (!File.Exists(EngineHost.Script)) return "The engine folder is missing. Extract the whole zip and start the app from there.";
+            if (EngineHost.Script.IndexOfAny(new[] { '[', ']', '`' }) >= 0) return "The builder is in a folder with [ or ] in its name, which Windows PowerShell can't handle. Move it to another folder and start it again.";
             var logs = Path.Combine(Session.DataFolder, "logs");
             Directory.CreateDirectory(logs);
             var log = Path.Combine(logs, $"{DateTime.Now:yyyyMMdd-HHmmss}-{session.Edition.Name}.log");
             var name = @"Local\ReimaginedOS.Cancel." + Guid.NewGuid().ToString("N");
-            var cancel = new EventWaitHandle(false, EventResetMode.ManualReset, name);
+            var access = new EventWaitHandleSecurity();
+            access.AddAccessRule(new EventWaitHandleAccessRule(WindowsIdentity.GetCurrent().User, EventWaitHandleRights.FullControl, AccessControlType.Allow));
+            access.AddAccessRule(new EventWaitHandleAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null), EventWaitHandleRights.Synchronize, AccessControlType.Allow));
+            var cancel = new EventWaitHandle(false, EventResetMode.ManualReset, name, out _, access);
             try
             {
                 var process = Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,

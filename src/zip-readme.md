@@ -44,11 +44,21 @@ Windows then calls itself a Custom ISO. **There is no support for custom ISOs, a
 | 26H2, build 26300.9457 (recommended) | The ISO on Microsoft's download page, checked against its SHA-256 |
 | Newest build | The ESD that Microsoft's Media Creation Tool uses, checked against Microsoft's own list |
 | 24H2, build 26100.4349 | The Media Creation Tool ESD for 24H2 |
-| My own ISO | Any 64-bit English (United States) Windows 11 from 24H2 up, with Pro inside |
+| My own ISO | An original Microsoft ISO of 24H2, 25H2 or 26H2, 64-bit, English (United States), with Pro inside. 23H2 and older don't work |
 
 ReimaginedOS is made and tested on 26300.9457.
 
 If Microsoft's page no longer offers build 26300.9457, the app gets the same build from Microsoft's update servers instead (UUP). It asks api.uupdump.net for the links, and every file has to match the SHA-256 list in `payload\uup`. This takes longer to download and build.
+
+## If it doesn't build
+
+| What you see | What to do |
+|---|---|
+| "Windows did not give the ISO a drive letter" | That was version 1.0.0. Get the newest version, it doesn't mount the ISO anymore |
+| Your ISO is too old | 23H2 and older don't work. Use 24H2, 25H2 or 26H2, or let the app download one |
+| Someone has already changed this ISO | Use an ISO that comes straight from Microsoft, not one made by someone else or by the builder |
+| Something on this PC blocked the build | Restart the PC, pause the antivirus and build again |
+| The builder's own files are missing or damaged | Extract the whole zip again to a new folder, not inside OneDrive |
 
 ## Is my Windows changed?
 

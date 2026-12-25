@@ -24,6 +24,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+trap { Write-Host "@@FAIL|$($_.Exception.GetBaseException().Message)"; exit 1 }
+$sys = [Environment]::SystemDirectory
+$env:PATH = "$sys;$env:SystemRoot;$sys\Wbem;$sys\WindowsPowerShell\v1.0;$env:PATH"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 if (-not $WorkDir) { throw 'WorkDir is required' }
 $pl = Join-Path (Split-Path $PSScriptRoot -Parent) 'payload'
@@ -33,6 +36,9 @@ $marker = "$ws\.reimaginedos-build"
 if ((Test-Path -LiteralPath $ws) -and -not (Test-Path -LiteralPath $marker) -and (Get-ChildItem -LiteralPath $ws -Force | Select-Object -First 1)) { throw "This folder has other files in it: $ws. Pick an empty one." }
 New-Item -ItemType Directory -Force $ws | Out-Null
 Set-Content -LiteralPath $marker -Value 'ReimaginedOS ISO Builder work folder. Safe to delete when no build is running.' -Encoding ascii
+$scratchDir = "$ws\scratch"
+New-Item -ItemType Directory -Force $scratchDir, "$ws\temp" | Out-Null
+$env:TEMP = $env:TMP = "$ws\temp"
 $Custom = $Edition -eq 'Custom'
 $Kind = if ($Custom) { $Base } else { $Edition }
 $Label = if ($Custom) { 'Custom ISO' } else { "$Edition Edition" }
@@ -89,7 +95,67 @@ function Invoke-Native([string]$exe, [string[]]$argv, [int[]]$ok = @(0)) {
     Test-Cancel
     if ($ok -notcontains $code) { throw "$([IO.Path]::GetFileName($exe)) failed ($code): $($argv -join ' ')" }
 }
-function Dism([string[]]$argv, [int[]]$ok = @(0, 3010)) { Invoke-Native 'dism.exe' (@('/English', '/NoRestart') + $argv) $ok }
+function Dism([string[]]$argv, [int[]]$ok = @(0, 3010)) {
+    if ($argv[0] -like '/Image:*' -and -not ($argv -like '/ScratchDir:*')) { New-Item -ItemType Directory -Force $scratchDir | Out-Null; $argv += "/ScratchDir:$scratchDir" }
+    if ($argv[0] -eq '/Mount-Image') { Mount-Image $argv }
+    elseif ($argv[0] -eq '/Unmount-Image' -and $argv -contains '/Commit') { Save-Image ($argv | Where-Object { $_ -like '/MountDir:*' }) }
+    else { Invoke-Native 'dism.exe' (@('/English', '/NoRestart') + $argv) $ok }
+}
+function Mount-Image([string[]]$argv) {
+    try { Invoke-Native 'dism.exe' (@('/English') + $argv) }
+    catch {
+        Test-Cancel
+        Note "opening the image failed, trying once more: $($_.Exception.Message)"
+        $dir = ($argv | Where-Object { $_ -like '/MountDir:*' }).Substring(10)
+        & dism.exe /English /Unmount-Image "/MountDir:$dir" /Discard | Out-Null
+        & dism.exe /English /Cleanup-Wim | Out-Null
+        Start-Sleep -Seconds 10
+        Invoke-Native 'dism.exe' (@('/English') + $argv)
+    }
+}
+function Save-Image([string]$mountArg) {
+    [GC]::Collect(); [GC]::WaitForPendingFinalizers()
+    try { Invoke-Native 'dism.exe' @('/English', '/Unmount-Image', $mountArg, '/Commit'); return }
+    catch { Test-Cancel; $saved = $_.Exception.Message -match '\(-1052638953\)'; Note "$(if ($saved) { 'the image is saved but a file in it is still open, closing it again' } else { 'saving the image failed, trying again' }): $($_.Exception.Message)" }
+    for ($try = 1; -not $saved; $try++) {
+        Start-Sleep -Seconds (10 * $try)
+        try { Invoke-Native 'dism.exe' @('/English', '/Commit-Image', $mountArg); $saved = $true }
+        catch { if ($try -ge 3) { throw }; Test-Cancel; Note "still can't save it, trying again: $($_.Exception.Message)" }
+    }
+    for ($try = 1; ; $try++) {
+        try { Invoke-Native 'dism.exe' @('/English', '/Unmount-Image', $mountArg, '/Discard'); return }
+        catch { if ($try -ge 4) { throw }; Test-Cancel; Start-Sleep -Seconds (10 * $try) }
+    }
+}
+function Get-Failure([string]$message) {
+    foreach ($root in @([IO.Path]::GetPathRoot($ws), [IO.Path]::GetPathRoot($env:SystemRoot)) | Select-Object -Unique) {
+        if ((New-Object IO.DriveInfo $root).AvailableFreeSpace -lt 500MB) { return "Drive $($root.Substring(0, 2)) is full. Free up some space and start again. ($message)" }
+    }
+    if ($message -notmatch '^(\S+) failed \((-?\d+)\)') { return $message }
+    $tool = $Matches[1]; $code = [int64]$Matches[2] -band 0xFFFFFFFFL
+    if ($tool -ne 'dism.exe') { return $message }
+    if (($code -band 0xFFFF0000L) -eq 0x80070000L) { $code = $code -band 0xFFFF }
+    $hint = switch ($code) {
+        { $_ -in 5, 32, 1224, 1726 } { 'Something on this PC blocked the build, usually an antivirus. Restart the PC, pause the antivirus and try again.' }
+        { $_ -in 112, 39 } { 'The drive ran out of space.' }
+        { $_ -in 8, 14, 1450, 1455 } { 'The PC ran out of memory. Close other programs and try again.' }
+        { $_ -in 13, 23, 1392, 1393, 1117 } { 'A file could not be read. Delete the Windows download and get it again. If that does not help, check the drive for errors.' }
+        87 { 'The Windows image tool on this PC is stuck. Restart the PC and try again.' }
+        { $_ -ge 0xC1420100L -and $_ -le 0xC14201FFL } { 'Windows could not open or close the image. Restart the PC and try again.' }
+    }
+    if ($hint) { "$hint (dism.exe error $('0x{0:X}' -f $code))" } else { $message }
+}
+function Test-Files {
+    $list = "$PSScriptRoot\files.txt"
+    if (-not (Test-Path -LiteralPath $list)) { return }
+    $base = Split-Path $PSScriptRoot -Parent
+    $gone = @(foreach ($line in [IO.File]::ReadAllLines($list)) {
+        $size, $name = $line.Split('|', 2)
+        $file = New-Object IO.FileInfo "$base\$name"
+        if (-not $file.Exists -or $file.Length -ne [int64]$size) { $name }
+    })
+    if ($gone) { throw "$($gone.Count) of the builder's own files are missing or damaged, for example $($gone[0]). An antivirus may have removed them. Extract the whole zip again to a new folder." }
+}
 function Invoke-Quiet([string]$commandLine) { & cmd.exe /d /c "$commandLine >nul 2>&1"; return $LASTEXITCODE }
 function Grant-ImageAccess([string]$path) {
     if (Test-Path -LiteralPath $path -PathType Container) {
@@ -141,7 +207,8 @@ function Open-Source {
     if (-not $SourceIso -or -not (Test-Path -LiteralPath $SourceIso)) { throw "Windows file not found: $SourceIso" }
     if (Test-UupFolder $SourceIso) { if ($Stage -contains 'Prepare') { Expand-SourceUup $SourceIso } else { $P.Iso = "$($P.Work)\source"; $P.Install = "$($P.Work)\uup\install.wim" } }
     elseif ([IO.Path]::GetExtension($SourceIso) -eq '.esd') { if ($Stage -contains 'Prepare') { Expand-SourceEsd } else { $P.Iso = "$($P.Work)\source"; $P.Install = $SourceIso } }
-    else { Mount-SourceIso }
+    else { Open-SourceIso }
+    Assert-Media
 }
 function Assert-Source($img) {
     $w = $img.WINDOWS
@@ -149,16 +216,34 @@ function Assert-Source($img) {
     if ([int]$w.VERSION.BUILD -lt 26100) { throw "Windows build $($w.VERSION.BUILD) is too old. ReimaginedOS needs 24H2 (26100) or newer." }
     if (@($w.LANGUAGES.LANGUAGE) -notcontains 'en-US') { throw 'This Windows is not in English (United States), which ReimaginedOS needs.' }
 }
-function Mount-SourceIso {
-    $full = (Get-Item -LiteralPath $SourceIso).FullName
-    $img = Get-DiskImage -ImagePath $full
-    if (-not $img.Attached) { $img = Mount-DiskImage -ImagePath $full -StorageType ISO -Access ReadOnly -PassThru; $script:IsoMounted = $full }
-    $letter = $null
-    for ($i = 0; $i -lt 40 -and -not $letter; $i++) { $letter = (Get-DiskImage -ImagePath $full | Get-Volume -ErrorAction SilentlyContinue).DriveLetter; if (-not $letter) { Start-Sleep -Milliseconds 250 } }
-    if (-not $letter) { throw 'Windows did not give the ISO a drive letter. Mount it by hand, then try again.' }
-    $P.Iso = "${letter}:"
-    $P.Install = 'install.wim', 'install.esd' | ForEach-Object { "$($P.Iso)\sources\$_" } | Where-Object { Test-Path $_ } | Select-Object -First 1
-    if (-not $P.Install) { throw 'This ISO has no Windows image inside (sources\install.wim or install.esd).' }
+function Open-SourceIso {
+    $d = "$($P.Work)\source"
+    if ($Stage -contains 'Prepare') {
+        Add-Type -TypeDefinition ([IO.File]::ReadAllText("$PSScriptRoot\lib\IsoReader.cs"))
+        if (Test-Path -LiteralPath $d) { Remove-Item -LiteralPath $d -Recurse -Force }
+        $flag = $P.CancelFlag
+        $watch = [Action[long]] { param($n) if ([IO.File]::Exists($flag)) { throw 'Cancelled' } }
+        $iso = New-Object ReimaginedOS.IsoBuilder.IsoReader ((Get-Item -LiteralPath $SourceIso).FullName)
+        try {
+            $files = @($iso.Entries | Where-Object { -not $_.IsFolder })
+            if (-not ($files | Where-Object { $_.Path -in 'sources\install.wim', 'sources\install.esd' })) { throw 'This ISO has no Windows image inside (sources\install.wim or install.esd).' }
+            foreach ($f in $files) { Test-Cancel; $iso.Extract($f, "$d\$($f.Path)", $watch) }
+            Note ("Windows files unpacked: {0} files, {1:N2} GB" -f $files.Count, (($files | Measure-Object Size -Sum).Sum / 1GB))
+        } finally { $iso.Dispose() }
+        $script:Unpacked = $true
+    }
+    $P.Iso = $d
+    $P.Install = 'install.wim', 'install.esd' | ForEach-Object { "$d\sources\$_" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+}
+function Assert-Media {
+    $need = 'bootmgr', 'bootmgr.efi', 'boot\etfsboot.com', 'efi\microsoft\boot\efisys.bin', 'sources\boot.wim', 'sources\setup.exe'
+    if ($Bare) { $need += 'sources\lang.ini', 'sources\idwbinfo.txt', 'sources\cversion.ini', 'sources\en-us\setup.exe.mui' }
+    elseif ($Extreme) { $need += 'sources\sxs\microsoft-windows-netfx3-ondemand-package*.cab' }
+    $gone = @($need | Where-Object { -not (Test-Path "$($P.Iso)\$_") })
+    if ($gone) { throw "This Windows file isn't an original one: $($gone[0]) is missing. Use an ISO that comes straight from Microsoft." }
+    $wim = [IO.File]::OpenRead("$($P.Iso)\sources\boot.wim")
+    try { $head = New-Object byte[] 48; $null = $wim.Read($head, 0, 48) } finally { $wim.Dispose() }
+    if ([BitConverter]::ToUInt32($head, 44) -lt 2) { throw "This Windows file isn't an original one: its installer has been changed. Use an ISO that comes straight from Microsoft." }
 }
 function Copy-Branding {
     if (Test-Path $P.Brand) { Remove-Item $P.Brand -Recurse -Force }
@@ -198,6 +283,7 @@ function Invoke-Prepare {
     Remove-Item "$($P.Wim)\install.wim" -ErrorAction SilentlyContinue
     if ($P.Install -like '*.esd') { Invoke-Native $P.Wimlib @('export', $P.Install, $img.INDEX, "$($P.Wim)\install.wim", '--compress=LZX', '--check') }
     else { Dism @('/Export-Image', "/SourceImageFile:$($P.Install)", "/SourceIndex:$($img.INDEX)", "/DestinationImageFile:$($P.Wim)\install.wim", '/Compress:max', '/CheckIntegrity') }
+    if ($script:Unpacked) { Remove-Item -LiteralPath $P.Install -Force }
     New-Item -ItemType Directory -Force $P.Mount | Out-Null
     Dism @('/Mount-Image', "/ImageFile:$($P.Wim)\install.wim", '/Index:1', "/MountDir:$($P.Mount)")
     Add-UupUpdates
@@ -1347,7 +1433,7 @@ function Invoke-Commit {
     if ($InstallFormat -ne 'Wim') {
         Remove-Item "$($P.Work)\esd\install.esd" -ErrorAction SilentlyContinue
         if ($Bare) {
-            Invoke-Native $P.Wimlib @('export', "$($P.Wim)\install.wim", '1', "$($P.Work)\esd\install.esd", '--solid', '--compress=LZMS:100', '--threads=4', '--check')
+            Invoke-Native $P.Wimlib @('export', "$($P.Wim)\install.wim", '1', "$($P.Work)\esd\install.esd", '--solid', '--compress=LZMS:100', "--threads=$(if ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB -lt 5GB) { 2 } else { 4 })", '--check')
             Invoke-Native $P.Wimlib @('verify', "$($P.Work)\esd\install.esd")
         } elseif ((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB -lt 10GB) {
             Invoke-Native $P.Wimlib @('export', "$($P.Wim)\install.wim", '1', "$($P.Work)\esd\install.esd", '--solid', '--compress=LZMS:50', '--threads=2', '--check')
@@ -1497,7 +1583,7 @@ function Clear-StaleMounts {
 function Clear-Work {
     if (-not (Test-Path -LiteralPath $marker)) { return }
     foreach ($d in $P.MountRe, $P.Mount, $P.MountBoot) { if (Test-Mounted $d) { Write-Host "still mounted, kept: $d"; return } }
-    foreach ($e in 'balanced', 'extreme', 'baremetal', 'custom', 'mount') {
+    foreach ($e in 'balanced', 'extreme', 'baremetal', 'custom', 'mount', 'scratch', 'temp') {
         $d = "$ws\$e"
         if (-not (Test-Path -LiteralPath $d)) { continue }
         Remove-Item -LiteralPath $d -Recurse -Force -ErrorAction SilentlyContinue
@@ -1507,6 +1593,7 @@ function Clear-Work {
 
 $ok = $false
 try {
+    Test-Files
     Dismount-OfflineHives
     Clear-StaleMounts
     if ($Stage -contains 'Clean') { Clear-Work; $ok = $true; return }
@@ -1519,7 +1606,7 @@ try {
     }
     $ok = $true
 } catch {
-    $fail = $_.Exception.Message
+    $fail = Get-Failure $_.Exception.GetBaseException().Message
     if (Test-Path -LiteralPath $P.CancelFlag) { $fail = 'Cancelled' }
     Write-Host "BUILD FAILED: $fail"
     Write-Host $_.ScriptStackTrace
@@ -1530,7 +1617,6 @@ try {
         foreach ($d in $P.MountRe, $P.Mount, $P.MountBoot) { if (Test-Mounted $d) { Write-Host "discarding mounted image $d"; & dism.exe /English /Unmount-Image /MountDir:$d /Discard | Out-Null } }
         & dism.exe /English /Cleanup-Wim | Out-Null
     }
-    if ($script:IsoMounted) { Dismount-DiskImage -ImagePath $script:IsoMounted | Out-Null }
     if (-not $KeepWork) { Clear-Work }
     Remove-Item -LiteralPath $P.CancelFlag -Force -ErrorAction SilentlyContinue
     Stop-Transcript | Out-Null

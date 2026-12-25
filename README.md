@@ -3,7 +3,7 @@
 
   <p>
     <a href="https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases">
-      <img src="https://img.shields.io/badge/RELEASE-1.0.0-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.0">
+      <img src="https://img.shields.io/badge/RELEASE-1.0.1-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.1">
     </a>
     <img src="https://img.shields.io/badge/WINDOWS-11%20PRO-0d0d10?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 11 Pro">
     <img src="https://img.shields.io/badge/ARCH-AMD64-E5484D?style=for-the-badge" alt="Architecture">
@@ -108,7 +108,7 @@ Pick an edition and a Windows version. The app does the rest: download, check, b
 
 ## Getting started
 
-1. Download `ReimaginedOS-ISO-Builder-1.0.0.zip` from the [1.0.0 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.0) and extract all of it.
+1. Download `ReimaginedOS-ISO-Builder-1.0.1.zip` from the [1.0.1 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.1) and extract all of it.
 2. Start `ReimaginedOS ISO Builder.exe`.
 3. Pick an edition and a Windows version, then press **Build the ISO**. It takes 30 to 60 minutes, or up to 90 when little memory is free.
 4. Put the ISO on a USB stick with [Rufus](https://rufus.ie) (untick its Windows customisation options) or [Ventoy](https://www.ventoy.net).
@@ -125,11 +125,23 @@ Something broke on Balanced, Extreme or Baremetal? Tell me on [Discord](https://
 | **26H2, build 26300.9457** (recommended) | Microsoft's download page, checked against its SHA-256 |
 | **Newest build** | Microsoft's Media Creation Tool files, checked against Microsoft's list |
 | **24H2, build 26100.4349** | Microsoft's Media Creation Tool files |
-| **My own ISO** | Your 64-bit English (United States) Windows 11, 24H2 or newer, with Pro inside |
+| **My own ISO** | An original Microsoft ISO of 24H2, 25H2 or 26H2, 64-bit, English (United States), with Pro inside. 23H2 and older don't work |
 
 If Microsoft takes build 26300.9457 off its download page, the app gets the same build from Microsoft's update servers.
 
 You need your own Windows license to activate it.
+
+---
+
+## If it doesn't build
+
+| What you see | What to do |
+|---|---|
+| "Windows did not give the ISO a drive letter" | That was version 1.0.0. Get the newest version, it doesn't mount the ISO anymore |
+| Your ISO is too old | 23H2 and older don't work. Use 24H2, 25H2 or 26H2, or let the app download one |
+| Someone has already changed this ISO | Use an ISO that comes straight from Microsoft, not one made by someone else or by the builder |
+| Something on this PC blocked the build | Restart the PC, pause the antivirus and build again |
+| The builder's own files are missing or damaged | Extract the whole zip again to a new folder, not inside OneDrive |
 
 ---
 

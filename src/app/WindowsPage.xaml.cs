@@ -113,7 +113,7 @@ namespace ReimaginedOS.IsoBuilder
             var file = _found;
             if (source.Kind == SourceKind.OwnFile)
             {
-                var dialog = new OpenFileDialog { Filter = "Windows image|*.iso;*.esd", Title = "Choose the Windows 11 ISO" };
+                var dialog = new OpenFileDialog { Filter = "Windows image|*.iso;*.esd", Title = "Choose the Windows 11 ISO (24H2 or newer)" };
                 if (dialog.ShowDialog(Shell) != true) return;
                 file = dialog.FileName;
             }
@@ -207,7 +207,7 @@ namespace ReimaginedOS.IsoBuilder
         private async Task<string> InspectAsync(WindowsSource source, string file)
         {
             Say("Looking inside the file", "Checking the version, the language and the edition.", Path.GetFileName(file), "", "");
-            var info = await WindowsImage.ReadAsync(file);
+            var info = await WindowsImage.ReadAsync(file, Session.EngineBase);
             if (info.Problem != null) throw new InvalidDataException(info.Problem);
             source.FileName = info.Name;
             return file;

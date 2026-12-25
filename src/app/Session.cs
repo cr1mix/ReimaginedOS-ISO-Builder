@@ -47,6 +47,10 @@ namespace ReimaginedOS.IsoBuilder
         {
             var folder = Path.GetFullPath(picked).TrimEnd('\\');
             if (!string.Equals(Path.GetFileName(folder), "ReimaginedOS", StringComparison.OrdinalIgnoreCase)) folder = Path.Combine(folder + "\\", "ReimaginedOS");
+            if (folder.Any(c => c > 126 || "[]'`;&%$^#{}".IndexOf(c) >= 0)) return "Pick a folder with a simple name: only English letters, numbers, spaces, - and _.";
+            if (folder.Length > 80) return "That folder is too deep. Pick one closer to the start of the drive, like D:\\ReimaginedOS.";
+            var cloud = Environment.GetEnvironmentVariable("OneDrive");
+            if (!string.IsNullOrEmpty(cloud) && folder.StartsWith(cloud + "\\", StringComparison.OrdinalIgnoreCase)) return "That folder is inside OneDrive, which would upload the build. Pick another one.";
             var root = Path.GetPathRoot(folder);
             if (root.StartsWith(@"\\")) return "Pick a folder on a drive inside this PC, not on the network.";
             var drive = new DriveInfo(root);

@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([string]$Version = '1.0.0')
+param([string]$Version = '1.0.1')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'release'
@@ -15,6 +15,9 @@ foreach ($file in 'ReimaginedOS ISO Builder.exe', 'ReimaginedOS ISO Builder.exe.
 foreach ($folder in 'engine', 'payload', 'licenses', 'sources') { Copy-Item "$PSScriptRoot\$folder" $dir -Recurse }
 Copy-Item "$root\LICENSE", "$root\THIRD-PARTY.md" $dir
 Copy-Item "$PSScriptRoot\zip-readme.md" "$dir\README.md"
+
+$list = foreach ($folder in 'engine', 'payload', 'licenses') { Get-ChildItem "$dir\$folder" -Recurse -File -Force | ForEach-Object { "$($_.Length)|$($_.FullName.Substring($dir.Length + 1))" } }
+[IO.File]::WriteAllLines("$dir\engine\files.txt", [string[]]$list)
 
 $zip = "$dir.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
