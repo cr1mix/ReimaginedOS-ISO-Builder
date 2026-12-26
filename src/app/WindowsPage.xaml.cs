@@ -156,8 +156,10 @@ namespace ReimaginedOS.IsoBuilder
             {
                 if (Session.FreeSpace < source.Size + (1L << 30)) throw new IOException($"There isn't enough free space for the {source.SizeText} download. Change the folder or free up some space.");
                 var url = source.Url;
-                if (source.Kind == SourceKind.MicrosoftPage)
+                if (source.Kind == SourceKind.MicrosoftPage && !PcTools.HasWebView && !await GetWebViewAsync()) url = null;
+                else if (source.Kind == SourceKind.MicrosoftPage)
                 {
+                    cancel.ThrowIfCancellationRequested();
                     ShowWeb("Opening Microsoft's page", "I pick the right file on it for you. It takes a few seconds, no need to click anything.");
                     using (var page = new MicrosoftPage(WebHost, AskUser))
                         url = await LinkOrNullAsync(page, source, cancel);
@@ -177,12 +179,19 @@ namespace ReimaginedOS.IsoBuilder
             return file;
         }
 
+        private async Task<bool> GetWebViewAsync()
+        {
+            if (!await Shell.AskAsync("Download Microsoft WebView2?", "This PC doesn't have it, and I need it to open Microsoft's download page. It's free and comes from Microsoft.\n\nWithout it I can get the same Windows build from Microsoft's update servers, but the build takes longer.", "Download and install", "Use the update servers")) return false;
+            return await Shell.InstallAsync("Installing WebView2", "Downloading it from Microsoft and installing it. This takes a minute or two.", PcTools.InstallWebViewAsync);
+        }
+
         private async Task<string> LinkOrNullAsync(MicrosoftPage page, WindowsSource source, CancellationToken cancel)
         {
             try { return await page.GetLinkAsync(source.FileName, cancel); }
             catch (FileReplacedException) { return null; }
             catch (IOException ex)
             {
+                WebPanel.Visibility = Visibility.Hidden;
                 if (await Shell.AskAsync("Use the update servers?", $"{ex.Message} I can get the same Windows build from Microsoft's update servers instead. The build takes longer that way.", "Use them", "Cancel")) return null;
                 throw;
             }
@@ -192,7 +201,7 @@ namespace ReimaginedOS.IsoBuilder
         {
             var set = UupSet.Load(source.Build);
             ProgressPanel.Visibility = Visibility.Visible;
-            Say("Downloading Windows 11", "The ISO isn't on Microsoft's page right now, so I'm getting the same build from their update servers. The build takes longer this way.", $"Build {set.build}, {set.files.Length} files", "", "");
+            Say("Downloading Windows 11", "I'm getting the same build from Microsoft's update servers instead of the ISO. You can stop and carry on later, but the build takes longer this way.", $"Build {set.build}, {set.files.Length} files", "", "");
             if (Session.FreeSpace < set.Size + (1L << 30)) throw new IOException($"There isn't enough free space for the {Session.Size(set.Size)} download. Change the folder or free up some space.");
             return await set.DownloadAsync(Session.IsoFolder, (bytes, speed) => Post(() => ShowBytes(bytes, set.Size, speed)), cancel);
         }

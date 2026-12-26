@@ -58,18 +58,25 @@ namespace ReimaginedOS.IsoBuilder
         private FileInfo[] Downloaded()
         {
             if (!Session.IsoPath.StartsWith(Session.IsoFolder + "\\", StringComparison.OrdinalIgnoreCase)) return new FileInfo[0];
-            if (Directory.Exists(Session.IsoPath)) return new DirectoryInfo(Session.IsoPath).GetFiles();
+            if (Directory.Exists(Session.IsoPath)) return new DirectoryInfo(Session.IsoPath).GetFiles("*", SearchOption.AllDirectories);
             return File.Exists(Session.IsoPath) ? new[] { new FileInfo(Session.IsoPath) } : new FileInfo[0];
         }
 
         public override void Next() => Shell.Close();
-        public override void Back() => Shell.Show(0);
+        public override async void Back()
+        {
+            Shell.Show(0);
+            if (!_builder.Succeeded) await Shell.GetToolsAsync();
+        }
 
         public override async void Extra()
         {
             if (!_builder.Succeeded) { Process.Start("notepad.exe", $"\"{_builder.LogFile}\""); return; }
             if (!await Shell.AskAsync("Delete the Windows download?", "To build another edition you'd have to download it again.", "Delete", "Keep it")) return;
             foreach (var file in Downloaded()) file.Delete();
+            if (Directory.Exists(Session.IsoPath))
+                foreach (var folder in Directory.GetDirectories(Session.IsoPath, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length).Concat(new[] { Session.IsoPath }))
+                    if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
             ExtraText = null;
             Refresh();
         }

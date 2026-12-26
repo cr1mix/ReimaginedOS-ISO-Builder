@@ -81,3 +81,38 @@ function Add-UupUpdates {
     Remove-Item $msu -Recurse -Force
     Remove-Item $scratch -Recurse -Force -ErrorAction SilentlyContinue
 }
+
+function Add-UupApps {
+    if (-not $script:UupUpdates) { return }
+    $dir = $script:UupUpdates
+    if (-not (Test-Path -LiteralPath "$dir\Apps")) { throw 'The Windows apps are missing from the download. Start the download again in the app, it only gets what is missing.' }
+    $x = "$($P.Work)\uup\apps"; if (Test-Path $x) { Remove-Item $x -Recurse -Force }; New-Item -ItemType Directory -Force $x | Out-Null
+    $meta = Get-ChildItem -LiteralPath $dir -Filter *.AggregatedMetadata.cab | Select-Object -First 1
+    $list = 'DesktopTargetCompDB_App_Neutral.xml'
+    Invoke-Native "$env:SystemRoot\System32\expand.exe" @("-F:$list.cab", $meta.FullName, $x) | Out-Null
+    Invoke-Native "$env:SystemRoot\System32\expand.exe" @("$x\$list.cab", "$x\$list") | Out-Null
+    $db = ([xml][IO.File]::ReadAllText("$x\$list")).CompDB
+    $file = @{}
+    foreach ($pk in $db.Packages.Package) { $file[$pk.ID] = "$dir\$(@($pk.Payload.PayloadItem)[0].Path -replace '^UUP\\Desktop\\', '')" }
+    $main = @{}
+    foreach ($f in $db.Features.Feature) { $main[$f.FeatureID] = $file[@($f.Packages.Package)[0].ID] }
+    foreach ($f in $db.Features.Feature | Where-Object { $_.Type -notlike '*Framework' -and (Test-Path -LiteralPath $main[$_.FeatureID]) }) {
+        $name = ($f.FeatureID -split '_')[0]
+        if (-not ($KeepAppx | Where-Object { $name -like $_ })) { continue }
+        $license = "$x\$($f.FeatureID).xml"
+        [IO.File]::WriteAllText($license, ($f.CustomInformation.CustomInfo | Where-Object Key -eq 'licensedata').InnerText.Trim())
+        $argv = @("/Image:$($P.Mount)", '/Add-ProvisionedAppxPackage', "/PackagePath:$($main[$f.FeatureID])", "/LicensePath:$license", '/Region:all')
+        foreach ($d in $f.Dependencies.Feature) { if ($d) { $argv += "/DependencyPackagePath:$($main[$d.FeatureID])" } }
+        if (@($f.InitialIntents.InitialIntent.Value) -contains 'PREFERSTUB') { $argv += '/StubPackageOption:InstallFull' }
+        Dism $argv
+        Note "app added: $name"
+    }
+    Remove-Item $x -Recurse -Force
+}
+
+function Add-UupEdge {
+    if (-not $script:UupUpdates -or -not (Has 'keep-edge')) { return }
+    if (-not (Test-Path -LiteralPath "$script:UupUpdates\Edge.wim")) { throw 'Microsoft Edge is missing from the download. Start the download again in the app, it only gets what is missing.' }
+    Dism @("/Image:$($P.Mount)", '/Add-Edge', "/SupportPath:$script:UupUpdates")
+    Note 'app added: Microsoft Edge'
+}

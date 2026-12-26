@@ -13,7 +13,7 @@ namespace ReimaginedOS.IsoBuilder
     public static class EngineHost
     {
         public const string Switch = "--engine";
-        private static readonly string[] Tools = { "dism.exe", "wimlib-imagex.exe", "robocopy.exe" };
+        private static readonly string[] Tools = { "dism.exe", "wimlib-imagex.exe", "robocopy.exe", "oscdimg.exe" };
 
         public static string Script => Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "engine", "Build.ps1");
 

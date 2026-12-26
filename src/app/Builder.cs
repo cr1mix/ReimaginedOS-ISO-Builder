@@ -188,6 +188,9 @@ namespace ReimaginedOS.IsoBuilder
                 case "ISO":
                     OutputIso = value;
                     break;
+                case "KIT":
+                    PcTools.ImageToolFailed = true;
+                    break;
                 case "FAIL":
                     Failure = value;
                     break;

@@ -37,7 +37,7 @@
                 <StackPanel>
                     <TextBlock x:Name="DialogTitle" Style="{StaticResource Title}" FontSize="24" LineHeight="32" />
                     <TextBlock x:Name="DialogText" Style="{StaticResource BodyText}" Margin="0,16,0,24" />
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <StackPanel x:Name="DialogButtons" Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="DialogNo" Style="{StaticResource TextButton}" Click="Dialog_Click" />
                         <Button x:Name="DialogYes" Style="{StaticResource TextButton}" Margin="8,0,0,0" Click="Dialog_Click" />
                     </StackPanel>

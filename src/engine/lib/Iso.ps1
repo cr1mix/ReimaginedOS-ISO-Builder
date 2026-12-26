@@ -47,9 +47,23 @@ public static class RosIso {
 '@
 }
 
+$NoWriter = 'The part of Windows that writes ISO files is missing on this PC. Start the app again and let it install Microsoft''s tools.'
+function Write-KitIso([string]$folder, [string]$label, [string]$bios, [string]$uefi, [string]$target) {
+    $tool = "$KitTools\Oscdimg\oscdimg.exe"
+    if (-not $KitTools -or -not (Test-Path -LiteralPath $tool)) { throw $NoWriter }
+    Push-Location -LiteralPath $folder
+    try {
+        $rel = $bios, $uefi | ForEach-Object { $_.Substring($folder.Length + 1) }
+        Invoke-Native $tool @('-m', '-o', '-u2', '-udfver102', "-l$label", "-bootdata:2#p0,e,b$($rel[0])#pEF,e,b$($rel[1])", '.', $target)
+    } finally { Pop-Location }
+}
+
 function New-BootableIso([string]$folder, [string]$label, [string]$bios, [string]$uefi, [string]$target) {
     foreach ($f in $bios, $uefi) { if (-not (Test-Path -LiteralPath $f)) { throw "boot file missing: $f" } }
     New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
-    try { [RosIso]::Write($folder, $label, $bios, $uefi, $target, $P.CancelFlag) }
+    try {
+        if (-not [Type]::GetTypeFromProgID('IMAPI2FS.MsftFileSystemImage')) { Write-KitIso $folder $label $bios $uefi $target }
+        else { [RosIso]::Write($folder, $label, $bios, $uefi, $target, $P.CancelFlag) }
+    }
     catch { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue; throw }
 }

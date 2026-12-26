@@ -28,6 +28,8 @@ trap { Write-Host "@@FAIL|$($_.Exception.GetBaseException().Message)"; exit 1 }
 $sys = [Environment]::SystemDirectory
 $env:PATH = "$sys;$env:SystemRoot;$sys\Wbem;$sys\WindowsPowerShell\v1.0;$env:PATH"
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+$KitTools = (Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows Kits\Installed Roots' -ErrorAction SilentlyContinue).KitsRoot10
+if ($KitTools) { $KitTools = Join-Path $KitTools 'Assessment and Deployment Kit\Deployment Tools\amd64' }
 if (-not $WorkDir) { throw 'WorkDir is required' }
 $pl = Join-Path (Split-Path $PSScriptRoot -Parent) 'payload'
 $ws = [IO.Path]::GetFullPath($WorkDir).TrimEnd('\')
@@ -168,6 +170,20 @@ function Grant-ImageAccess([string]$path) {
 }
 function Test-Mounted([string]$dir) { (& dism.exe /English /Get-MountedWimInfo) -match [regex]::Escape($dir) }
 
+function Test-ImageTool { try { $null = & dism.exe /English /Get-MountedWimInfo; $LASTEXITCODE -eq 0 } catch { $false } }
+function Select-ImageTool {
+    $writer = "$KitTools\Oscdimg\oscdimg.exe"
+    if (-not [Type]::GetTypeFromProgID('IMAPI2FS.MsftFileSystemImage') -and -not ($KitTools -and (Test-Path -LiteralPath $writer))) { throw $NoWriter }
+    if (Test-ImageTool) { $script:ToolReady = $true; return }
+    if ($KitTools -and (Test-Path -LiteralPath "$KitTools\DISM\dism.exe")) {
+        $env:PATH = "$KitTools\DISM;$env:PATH"
+        if (Test-ImageTool) { $script:ToolReady = $true; Note "this PC's own DISM doesn't work, using Microsoft's Deployment Tools: $KitTools\DISM"; return }
+        throw "DISM, the Windows image tool, doesn't work on this PC, and neither does the one from Microsoft's Deployment Tools. Restart the PC and start the build again."
+    }
+    Write-Host '@@KIT|'
+    throw "DISM, the Windows image tool, doesn't work on this PC. Press Start again and I offer to install Microsoft's free tools, so the build can use those instead. Sometimes restarting the PC is enough."
+}
+
 function Get-Selection([ValidateSet('Full', 'SetupSafe', 'Base')][string]$Mode = 'Full') {
     $sel = Get-PbDefaultOptions "$($P.Pb)\playbook.conf"
     $sel = @($sel | Where-Object { $_ -notin 'no-search', 'install-open-shell', 'install-runtimes', 'browser-brave' })
@@ -287,6 +303,8 @@ function Invoke-Prepare {
     New-Item -ItemType Directory -Force $P.Mount | Out-Null
     Dism @('/Mount-Image', "/ImageFile:$($P.Wim)\install.wim", '/Index:1', "/MountDir:$($P.Mount)")
     Add-UupUpdates
+    Add-UupApps
+    Add-UupEdge
 }
 
 $KeepAppx = @('Microsoft.DesktopAppInstaller', 'Microsoft.SecHealthUI', 'Microsoft.Windows.Photos', 'Microsoft.WindowsCalculator',
@@ -1485,6 +1503,14 @@ function Invoke-Boot {
         Remove-PePackages $P.MountBoot $(if ($Bare) { $PeTrimBare } else { $PeTrimCommon }) 'boot.wim'
         try { Dism @("/Image:$($P.MountBoot)", '/Cleanup-Image', '/StartComponentCleanup', '/ResetBase') | Out-Null }
         catch { Note 'boot.wim: component cleanup not applicable' }
+        if (Test-UupFolder $SourceIso) {
+            Add-Type -AssemblyName System.Drawing
+            $dst = "$($P.MountBoot)\Windows\System32\winre.jpg"
+            Grant-ImageAccess $dst
+            Remove-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+            $picture = [Drawing.Image]::FromFile("$($P.Brand)\setup\background.bmp")
+            try { $picture.Save($dst, [Drawing.Imaging.ImageFormat]::Jpeg) } finally { $picture.Dispose() }
+        }
         Dism @('/Unmount-Image', "/MountDir:$($P.MountBoot)", '/Commit')
     } catch {
         if (Test-Mounted $P.MountBoot) { & dism.exe /Unmount-Image /MountDir:$($P.MountBoot) /Discard | Out-Null }
@@ -1592,8 +1618,10 @@ function Clear-Work {
 }
 
 $ok = $false
+$ToolReady = $false
 try {
     Test-Files
+    Select-ImageTool
     Dismount-OfflineHives
     Clear-StaleMounts
     if ($Stage -contains 'Clean') { Clear-Work; $ok = $true; return }
@@ -1613,11 +1641,11 @@ try {
     Write-Host "@@FAIL|$fail"
 } finally {
     Dismount-OfflineHives
-    if (-not $ok) {
+    if (-not $ok -and $ToolReady) {
         foreach ($d in $P.MountRe, $P.Mount, $P.MountBoot) { if (Test-Mounted $d) { Write-Host "discarding mounted image $d"; & dism.exe /English /Unmount-Image /MountDir:$d /Discard | Out-Null } }
         & dism.exe /English /Cleanup-Wim | Out-Null
     }
-    if (-not $KeepWork) { Clear-Work }
+    if (-not $KeepWork -and $ToolReady) { Clear-Work }
     Remove-Item -LiteralPath $P.CancelFlag -Force -ErrorAction SilentlyContinue
     Stop-Transcript | Out-Null
 }

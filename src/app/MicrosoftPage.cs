@@ -18,7 +18,7 @@ namespace ReimaginedOS.IsoBuilder
         private readonly Panel _host;
         private readonly WebView2 _web = new WebView2();
         private string _expected;
-        private bool _opened;
+        private ulong _first;
 
         public MicrosoftPage(Panel host, Action<string> askUser)
         {
@@ -44,10 +44,10 @@ namespace ReimaginedOS.IsoBuilder
                 var core = _web.CoreWebView2;
                 core.Settings.AreDevToolsEnabled = false;
                 core.NewWindowRequested += (s, e) => e.Handled = true;
-                core.NavigationStarting += (s, e) => e.Cancel = !IsMicrosoft(e.Uri);
-                core.NavigationCompleted += (s, e) => { if (!e.IsSuccess && !_opened) _link.TrySetException(new IOException("Microsoft's page didn't open. Check your internet connection.")); };
+                core.NavigationStarting += (s, e) => { if (_first == 0) _first = e.NavigationId; e.Cancel = !IsMicrosoft(e.Uri); };
+                core.NavigationCompleted += (s, e) => { if (!e.IsSuccess && e.NavigationId == _first) _link.TrySetException(new IOException("Microsoft's page didn't open. Check your internet connection.")); };
                 core.WebMessageReceived += (s, e) => Heard(e.TryGetWebMessageAsString());
-                core.DOMContentLoaded += async (s, e) => { _opened = true; await core.ExecuteScriptAsync(Script); };
+                core.DOMContentLoaded += async (s, e) => await core.ExecuteScriptAsync(Script);
                 core.DownloadStarting += Offered;
                 core.Navigate(Address);
                 return await _link.Task;
@@ -56,7 +56,8 @@ namespace ReimaginedOS.IsoBuilder
 
         private void Heard(string message)
         {
-            if (message.StartsWith("blocked|") || message.StartsWith("stuck|")) _askUser("The page didn't let me click through it.");
+            if (message.StartsWith("blocked|")) _link.TrySetException(new IOException("Microsoft's page refused the download on this connection."));
+            else if (message.StartsWith("stuck|")) _askUser("The page didn't let me click through it.");
         }
 
         private void Offered(object sender, CoreWebView2DownloadStartingEventArgs e)

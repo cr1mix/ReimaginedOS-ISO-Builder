@@ -37,7 +37,10 @@ namespace ReimaginedOS.IsoBuilder
                 free < 4 ? "Close games, virtual machines and other big programs before you start." : free >= 10.5 ? "Keep big programs and games closed while it builds." : "With less than 10 GB free I use a method that needs less memory but can take twice as long. Closing other programs helps.");
 
             var build = Session.WindowsBuild;
-            Check(build >= 26100 ? 0 : 1, $"This PC runs Windows build {build}", build >= 26100 ? "New enough to build the image." : "I've only tested building on 24H2 and newer. It may not work here.");
+            Check(build >= 19045 ? 0 : 1, $"This PC runs Windows {(build >= 22000 ? "11" : "10")}, build {build}", build >= 19045 ? "New enough to build the image." : "I've only tested building on Windows 10 22H2 and newer. It may not work here.");
+
+            if (PcTools.MissingBasics.Length > 0) Check(2, "Parts of Windows are missing", $"This PC doesn't have {string.Join(", ", PcTools.MissingBasics)}. Repair Windows or build on another PC.");
+            else if (PcTools.NeedsKit) Check(2, "Image tools missing", $"Not working on this PC: {PcTools.MissingNames}. When you press Build, I offer to install Microsoft's tools.");
 
             if (SystemParameters.PowerLineStatus == PowerLineStatus.Offline) Check(1, "Running on battery", "Plug the PC in before you start.");
 
@@ -75,6 +78,7 @@ namespace ReimaginedOS.IsoBuilder
         {
             Error.Text = "";
             if (File.Exists(Session.OutputIso) && !await Shell.AskAsync("Replace the ISO?", $"{Path.GetFileName(Session.OutputIso)} is already in this folder. The new one takes its place.", "Replace", "Cancel")) return;
+            if (!await Shell.GetToolsAsync()) { Enter(); return; }
             var problem = Builder.Start(Session);
             if (problem != null) Error.Text = problem;
             else Shell.Go(1);

@@ -491,6 +491,531 @@
    "name": "professional_en-us.esd",
    "size": 553783259,
    "sha256": "12f5944951262ffc5e15657d4e57392c54a4b505ccd2b8917c5a02456ac8e468"
+  },
+  {
+   "name": "Apps\\IPA\\ApplicationCompatibilityEnhancements\\ApplicationCompatibilityEnhancements.amd64.Release.msix",
+   "size": 2659036,
+   "sha256": "69cf1fe242cdfc5a123345bc36880bffde112fef2901dc159ab5e6ee9426ef27"
+  },
+  {
+   "name": "Apps\\IPA\\ApplicationCompatibilityEnhancements\\Microsoft.ApplicationCompatibilityEnhancements_8wekyb3d8bbwe.msixbundle",
+   "size": 8567,
+   "sha256": "cd259c1ba3cd2363d9f0412dffc1c1cb33c5d6ca2d66e36f17d534e3c5eae811"
+  },
+  {
+   "name": "Apps\\IPA\\AV1VideoExtension\\Microsoft.AV1VideoExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8074,
+   "sha256": "a45861d40da8dd8afd5287448d88984a0c126383fe85b0784136fa4189893b19"
+  },
+  {
+   "name": "Apps\\IPA\\AV1VideoExtension\\Microsoft.AV1VideoExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 1856673,
+   "sha256": "ac9d59bb49e7ab12f026cfc78008761122e4c2a9774f69f9820a284e82e77d59"
+  },
+  {
+   "name": "Apps\\IPA\\AVCEncoderVideoExtension\\Microsoft.AVCEncoderVideoExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8075,
+   "sha256": "1ca73bb0664da678f73e31d1239b93b9774b5ed55efb31d90cdbe3981c532b4c"
+  },
+  {
+   "name": "Apps\\IPA\\AVCEncoderVideoExtension\\Microsoft.AVCEncoderVideoExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 2989355,
+   "sha256": "81a812e0317a045761d4420dd4787bae08e2ecbbdb9e1fd9220cecec021a9337"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Calculator_11.2311.0.0_scale-100.msix",
+   "size": 43853,
+   "sha256": "10971312ba261194404c7ccb2776fd13797ab4e16b4b59f663834a7a94330720"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Calculator_11.2311.0.0_scale-125.msix",
+   "size": 53789,
+   "sha256": "935102d9f3018e11bf9d2c274acc16a0e9622e64e3b8f6bb62e8e6ade998afab"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Calculator_11.2311.0.0_scale-150.msix",
+   "size": 61491,
+   "sha256": "3c16ebafcef4573302eabbb77e2f7de7655c6d281829d270e61a8b97847a06a9"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Calculator_11.2311.0.0_scale-400.msix",
+   "size": 177363,
+   "sha256": "4976b4fc96357d0e34a153d61857440c540436c0970a0dbf2e5d86b7cbae96c4"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Calculator_11.2311.0.0_x64.msix",
+   "size": 7386014,
+   "sha256": "6d9d542b1dd3319d8ce51a430ffee4c39ff7749351d80580c8c1942e84fd859c"
+  },
+  {
+   "name": "Apps\\IPA\\Calculator\\Microsoft.WindowsCalculator_8wekyb3d8bbwe.msixbundle",
+   "size": 9049,
+   "sha256": "544f095a2d55cb9fdd499c4b00863ac8a3d6b5e382ce8cf264a32b2e42684582"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppInstaller_scale-100.msix",
+   "size": 32717,
+   "sha256": "6edb002aa8e8c98fe9a3bc79d1be42eb9b9c0d94e8ad00948cd9c1ca819d4e20"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppInstaller_scale-125.msix",
+   "size": 35958,
+   "sha256": "9ed575d9aed61088d829740d8cf3b121bfcaa35cfb6aa90c8b5490622fed32b6"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppInstaller_scale-150.msix",
+   "size": 39742,
+   "sha256": "98715df10e31dd7578a522654a5f63c1bdb261547b2040fa50b3fa0c150b5130"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppInstaller_scale-400.msix",
+   "size": 96764,
+   "sha256": "1a6995581996c4c84dade372970ee3d69811c02da63892ec24c6b335a4ac5f22"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppInstaller_x64.msix",
+   "size": 59212375,
+   "sha256": "53ef2bc7185a6e303fde1ec1eba2d5484c850b24a557f14047bd29e6d27d9940"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\AppxMetadata\\Stub\\AppInstaller_x64_stub.msix",
+   "size": 4214695,
+   "sha256": "4c98e14d1d339cc17f7ac4de9f865fc1c5b880f2ce977a4b8b3117657287f39b"
+  },
+  {
+   "name": "Apps\\IPA\\DesktopAppInstaller\\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle",
+   "size": 9564,
+   "sha256": "6fd4a042eefbfde644676aeb0dfb628a05f211cf893505300ea49d68606429a9"
+  },
+  {
+   "name": "Apps\\IPA\\HEIFImageExtension\\Microsoft.HEIFImageExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8210,
+   "sha256": "b57b9a03a26406d685f6d97a0b3722bef69b052f4ab2f8fe98a23bc00bf35e4e"
+  },
+  {
+   "name": "Apps\\IPA\\HEIFImageExtension\\Microsoft.HEIFImageExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 2487989,
+   "sha256": "886cbc251119e04101c53938ee1fe41f751adf4a65acfbe6f3cec6e2b76345ad"
+  },
+  {
+   "name": "Apps\\IPA\\HEVCVideoExtension\\Microsoft.HEVCVideoExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8404,
+   "sha256": "48be44e3d08203108f7531ad7869a8ea7ff75ed416a33a875811e00b39eb524b"
+  },
+  {
+   "name": "Apps\\IPA\\HEVCVideoExtension\\Microsoft.HEVCVideoExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 2906023,
+   "sha256": "34725c932f8182e94d7dbe71fb1d9be1e97fabefb69c91cc52410b34d5f71db0"
+  },
+  {
+   "name": "Apps\\IPA\\MPEG2VideoExtension\\Microsoft.MPEG2VideoExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8414,
+   "sha256": "b080afaf66c40d2007d5dcca48403f188cf21c5c2537b970e157d8eeecc5a920"
+  },
+  {
+   "name": "Apps\\IPA\\MPEG2VideoExtension\\Microsoft.MPEG2VideoExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 960168,
+   "sha256": "7a96118cdc75b138efa8f48fb4a436237b19915cff3dde28398a735b82f10f5f"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\Microsoft.VCLibs.x64.14.00.Desktop.appx",
+   "size": 6638831,
+   "sha256": "9bfde6cfcc530ef073ab4bc9c4817575f63be1251dd75aaa58cb89299697a569"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\Microsoft.WindowsNotepad_8wekyb3d8bbwe.msixbundle",
+   "size": 9262,
+   "sha256": "3c0b802140ee1b7caedf1ff7b5180f73ff71a27197c9c549c0eedf4b137d4ee1"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\NotepadApp_11.2312.18.0_scale-100.msix",
+   "size": 29928,
+   "sha256": "2f66af52e50d06584a1f972836eaf16802b2d39ae79bd197a9b7789c881347ad"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\NotepadApp_11.2312.18.0_scale-125.msix",
+   "size": 35671,
+   "sha256": "340150a6dd9353f5d7872c574b948297465f7c62a187591b2f1e54b568d896d4"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\NotepadApp_11.2312.18.0_scale-150.msix",
+   "size": 40014,
+   "sha256": "08330a2ea91a39f00cc63b0363f8fd153f8206b398767f2b7fdf2187e27be988"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\NotepadApp_11.2312.18.0_scale-400.msix",
+   "size": 100727,
+   "sha256": "143c0562ce306d8e4c90d2022d7bebef272c3280ecc16e38ac9872add1a9b242"
+  },
+  {
+   "name": "Apps\\IPA\\Notepad\\NotepadApp_11.2312.18.0_x64.msix",
+   "size": 4573831,
+   "sha256": "9fd4c6f58ca4c83fffcc919f56213f564c6b45ae44db6cf62490fede36dbd0b3"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Microsoft.Paint_8wekyb3d8bbwe.msixbundle",
+   "size": 9404,
+   "sha256": "a17a4919b89349a479e7deabcb37935907279107c0ca6b3ddfe04590ef85d301"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Paint_11.2302.20.0_scale-100.msix",
+   "size": 31993,
+   "sha256": "88cb279a6c40c2cb856951ca74e592862cf258673bcdd84c790724a2d7efe7b6"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Paint_11.2302.20.0_scale-125.msix",
+   "size": 28237,
+   "sha256": "f23708d777908b4629a0756782948d3e43a44ce14035187c10c6484421373ca6"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Paint_11.2302.20.0_scale-150.msix",
+   "size": 46379,
+   "sha256": "f04b617e555bbfe748b768406127dfd799234939536834f9a1cee47c21f6f992"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Paint_11.2302.20.0_scale-400.msix",
+   "size": 123438,
+   "sha256": "930a67dd32fd30914254ad9e04eaed0da297780f2e591d4e0abe12a1b305045c"
+  },
+  {
+   "name": "Apps\\IPA\\Paint\\Paint_11.2302.20.0_x64.msix",
+   "size": 3759162,
+   "sha256": "11ccc85e7acb75ffc98a313c81ff22cdad261b662953ded856cd1f897a263a30"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\LightboxApp_24.24010.29003.0_scale-100.msix",
+   "size": 133669,
+   "sha256": "3a318147fc47b0b0a454727adc6e4094192f7918948744a29c59007496055df4"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\LightboxApp_24.24010.29003.0_scale-125.msix",
+   "size": 201363,
+   "sha256": "dbd255fe8b906ed420690934741a901145be2cfb39a39a5dc969ec7b209dc8ba"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\LightboxApp_24.24010.29003.0_scale-150.msix",
+   "size": 255609,
+   "sha256": "a0953af7aa73fe828d56243113ed42e71a37b987d61fd6ae3b2f5aeef9a12953"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\LightboxApp_24.24010.29003.0_scale-400.msix",
+   "size": 1317078,
+   "sha256": "83c22a8bd75752f230c2cddcde3e4dd5660fc68db12395f031bde606875183f8"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\LightboxApp_24.24010.29003.0_x64_Release_Inbox.msix",
+   "size": 9116608,
+   "sha256": "f75806babce413faa0cf3031c82aa2bd2e5a98550389aa4cb9152b05ad684223"
+  },
+  {
+   "name": "Apps\\IPA\\Photos\\Microsoft.Windows.Photos_8wekyb3d8bbwe.msixbundle",
+   "size": 9316,
+   "sha256": "5a4b249aceb092077e8032d26731700d98d5329298b6f390fa584b8be8a5d3ae"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\Microsoft.StorePurchaseApp_8wekyb3d8bbwe.appxbundle",
+   "size": 9288,
+   "sha256": "632b31ae4cb4a125c4ed0e40895af52caf97bd1cedabc3e85b9719b512c69f4f"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\PurchaseApp_22312.1400.6.0_scale-100.appx",
+   "size": 93085,
+   "sha256": "9598fdcd785f8c0436b5348a113b88a379f095a7b9afa93aae014b3ce83036a7"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\PurchaseApp_22312.1400.6.0_scale-125.appx",
+   "size": 116220,
+   "sha256": "f224ab6a2a790940c4af004886000b7c32a7885282c844b08b799093526ee0ad"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\PurchaseApp_22312.1400.6.0_scale-150.appx",
+   "size": 138741,
+   "sha256": "dc7dd13f47e721c0e76586ea5ac892a03df2629d00eddd1d25e630ce4aa731e1"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\PurchaseApp_22312.1400.6.0_scale-400.appx",
+   "size": 495159,
+   "sha256": "c2535dc4bb44f2a91f1368fa81fb8bf9e1b4c81cc246b637a3fcc996433f0d1b"
+  },
+  {
+   "name": "Apps\\IPA\\PurchaseApp\\PurchaseApp_22312.1400.6.0_x64.appx",
+   "size": 19124196,
+   "sha256": "60ab72c76abd2a3074491239d6cd8b79aec901256b524ae31c977ace2c073093"
+  },
+  {
+   "name": "Apps\\IPA\\RawImageExtension\\Microsoft.RawImageExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8200,
+   "sha256": "ce8c2532264634f6cc970a80cc38f6bbc508f61e077ddce14a323fcdc88a7f02"
+  },
+  {
+   "name": "Apps\\IPA\\RawImageExtension\\Microsoft.RawImageExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 1134912,
+   "sha256": "8789be2141c208764fcd97ae1dbcdd3b3cfc31289dfa95281c36ef6634ae7b1d"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\Microsoft.ScreenSketch_8wekyb3d8bbwe.msixbundle",
+   "size": 8972,
+   "sha256": "848f5b98100d3ab09a6f0fcf35fec9141c8643e3296fff22454fb676a34d59af"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\Microsoft.WindowsAppRuntime.x64.1.3.appx",
+   "size": 21715014,
+   "sha256": "f7369e39851455bc1d9568ab5778d4eae682249e4235815b371d8d1ee30e5322"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\SnippingToolApp_11.2307.52.0_scale-100.msix",
+   "size": 30295,
+   "sha256": "ec6075ea22125f8d010a88954373d4c45b195c24615c234625960c8cb3c93fff"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\SnippingToolApp_11.2307.52.0_scale-125.msix",
+   "size": 34332,
+   "sha256": "59b32ff5a4e14bdd70f59384fd83d2335c61c630978404a8ef94742861a2674b"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\SnippingToolApp_11.2307.52.0_scale-150.msix",
+   "size": 43272,
+   "sha256": "d9247f5d017b6a2ee4fd893ecb6ff98860a4eab5e891a71241362f1bd7f0fd37"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\SnippingToolApp_11.2307.52.0_scale-400.msix",
+   "size": 119951,
+   "sha256": "b66287477c7c986cd1daa0e08250036d017762f625f63240a9d046906c1dea60"
+  },
+  {
+   "name": "Apps\\IPA\\ScreenSketch\\SnippingToolApp_11.2307.52.0_x64.msix",
+   "size": 3182851,
+   "sha256": "c7f120f178263195a0a433ef4461856354f9c4ba22c23fb88a32dd77ec9f5eee"
+  },
+  {
+   "name": "Apps\\IPA\\VP9VideoExtensions\\Microsoft.VP9VideoExtensions_8wekyb3d8bbwe.appxbundle",
+   "size": 8078,
+   "sha256": "a7ba17b3f536003f799958b8116980ef6a7e8431e3657ef1629952d7eda6b1aa"
+  },
+  {
+   "name": "Apps\\IPA\\VP9VideoExtensions\\Microsoft.VP9VideoExtensions_8wekyb3d8bbwe.x64.appx",
+   "size": 2550176,
+   "sha256": "8ef42ec10f952ff595d2918f1e08df0556ba336f75f8673a18d087ff8f6e8ebd"
+  },
+  {
+   "name": "Apps\\IPA\\WebMediaExtensions\\Microsoft.WebMediaExtensions_8wekyb3d8bbwe.appxbundle",
+   "size": 8548,
+   "sha256": "23782b06c2d4adb3ae04ee105795cb0b284f4735e6cc24e2ad7bbb06d674f9e6"
+  },
+  {
+   "name": "Apps\\IPA\\WebMediaExtensions\\Microsoft.WebMediaExtensions_8wekyb3d8bbwe.x64.appx",
+   "size": 1530285,
+   "sha256": "99d7dc346dfb8c793b3fbb4dced3ffa2a4b2d6e7e0eeedadd690deecba378c3b"
+  },
+  {
+   "name": "Apps\\IPA\\WebpImageExtension\\Microsoft.WebpImageExtension_8wekyb3d8bbwe.appxbundle",
+   "size": 8072,
+   "sha256": "c9cd3d263801c76a33110289c2d5d205bf21499cbfda7c4ac0b2cac86625cc7e"
+  },
+  {
+   "name": "Apps\\IPA\\WebpImageExtension\\Microsoft.WebpImageExtension_8wekyb3d8bbwe.x64.appx",
+   "size": 563874,
+   "sha256": "bdf1c3671fb37a249ed4b79e7205ea5e74af1ab8a865b9be927d5d7d3d28ee2f"
+  },
+  {
+   "name": "Apps\\IPA\\WindowsSecurity\\Microsoft.SecHealthUI_8wekyb3d8bbwe.appx",
+   "size": 7351595,
+   "sha256": "7da0938e856d07480402a480481b326e14324fad1a389b31a84a5758e0ec5431"
+  },
+  {
+   "name": "Apps\\IPA\\WindowsTerminal\\CascadiaPackage_1.18.10301.0_x64.msix",
+   "size": 7310538,
+   "sha256": "7af81f3f3c48045eb9aba046ada3f645e0fe4ee16c3f52b22458e85e6f43a0ea"
+  },
+  {
+   "name": "Apps\\IPA\\WindowsTerminal\\Microsoft.WindowsTerminal_8wekyb3d8bbwe.msixbundle",
+   "size": 8518,
+   "sha256": "5bb6f7125a85ebc545c79fa528f3b49d2592cee2c42fbd2f39b2029f4b23ab4a"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\Microsoft.NET.Native.Framework.x64.2.2.appx",
+   "size": 5204216,
+   "sha256": "c195047f4af9c3ff3d92c40e55a901cf7cfa08a679b8ca2543bb104bab2f7ff1"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\Microsoft.NET.Native.Runtime.x64.2.2.appx",
+   "size": 244530,
+   "sha256": "27fae660d8c609e020703bb463b6601e62811dc75db19975bcb7d68d959b527d"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\Microsoft.UI.Xaml.x64.2.8.appx",
+   "size": 5121145,
+   "sha256": "249d2afb41cc009494841372bd6dd2df46f87386d535ddf8d9f32c97226d2e46"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\Microsoft.VCLibs.x64.14.00.appx",
+   "size": 859530,
+   "sha256": "009f7db134c6061fe8f260e075374a28abbbc44e6cf23de107f93ec8b8c59816"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\Microsoft.WindowsStore_8wekyb3d8bbwe.msixbundle",
+   "size": 8523,
+   "sha256": "e3787f87b29070e2338961435fbd7ed7dd5911c3f159f38798ef2c1c5930380d"
+  },
+  {
+   "name": "Apps\\IPA\\WinStore\\StorePackage_22401.1400.6.0_x64.msix",
+   "size": 24813268,
+   "sha256": "6b8be0f3a07672ad47b32bd1021227ea353ae16acb2c51c6b589aa0e7c864bfc"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\AppxMetadata\\Stub\\XboxStub_2402.900.28.0_scale-100.msix",
+   "size": 52444,
+   "sha256": "5f3fefb1ebec36cde3d7d35cf63f2484a78f5b34b2925eb060796cf84e0d0b3e"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\AppxMetadata\\Stub\\XboxStub_2402.900.28.0_scale-125.msix",
+   "size": 58320,
+   "sha256": "075a7fd8d4f4a595984b5c9e1cd1b53ce341fabaf5858781f7d610b43978a4b5"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\AppxMetadata\\Stub\\XboxStub_2402.900.28.0_scale-150.msix",
+   "size": 67854,
+   "sha256": "6839af37ad15d025d28c4d2b375201005873d5d9f76d026815401a749357b058"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\AppxMetadata\\Stub\\XboxStub_2402.900.28.0_scale-400.msix",
+   "size": 207208,
+   "sha256": "5ccf7b94d980e98c0ff2057e745138a1cd22ef23b42878fadafcb00295e23d09"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\AppxMetadata\\Stub\\XboxStub_2402.900.28.0_x64.msix",
+   "size": 14439570,
+   "sha256": "7bf3fdab0097b6dabd1706982a0ba1a9685949ec8fbeabd6a1c46489d3d1f9d8"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\Microsoft.GamingApp_8wekyb3d8bbwe.msixbundle",
+   "size": 10507,
+   "sha256": "6e56b221ab7d4e1f5dc0dc187e36b71f1ee6c97149f82b3fff794a20f5ed49e2"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\XboxAppPackage_2402.1001.28.0_scale-100.msix",
+   "size": 52323,
+   "sha256": "6ba2023bbb1c2e88581221b36e382565fd5ff373c73afd1d1cad1a7de6d9420f"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\XboxAppPackage_2402.1001.28.0_scale-125.msix",
+   "size": 58202,
+   "sha256": "abb2dedc52da548db4e2b2032b2c7af1ac22b9a57137756272d2a493d982be45"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\XboxAppPackage_2402.1001.28.0_scale-150.msix",
+   "size": 67737,
+   "sha256": "c19f6abd076f2600ed1fbfce8aa90dbde06fee2454cb375be23e317a25ca2bbc"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\XboxAppPackage_2402.1001.28.0_scale-400.msix",
+   "size": 207093,
+   "sha256": "b228524099942ebce25e835b86d47af88cb21081d62aff195a7e79d1cc0350d3"
+  },
+  {
+   "name": "Apps\\IPA\\Xbox\\XboxAppPackage_2402.1001.28.0_x64.msix",
+   "size": 158945841,
+   "sha256": "2a3753d21c4d432fac112e269c239934855e4e3c2d5b506793e8ae7dfc15690e"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\GameBar_2.624.1111.0_scale-100.appx",
+   "size": 26283,
+   "sha256": "0861e0894d3c3f774f6feaaf8fdd210de3fbf6de1ec00baec4dbc6b931cd356b"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\GameBar_2.624.1111.0_scale-125.appx",
+   "size": 34462,
+   "sha256": "f239e0fe67c0fb582a92e48793572e5b68c82e9dfd436b84869e4afedde68774"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\GameBar_2.624.1111.0_scale-150.appx",
+   "size": 39836,
+   "sha256": "b2bae24f89523d7b8b2f39f8237833bd4c4018f22e8769baa795708521e703ca"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\GameBar_2.624.1111.0_scale-400.appx",
+   "size": 20201,
+   "sha256": "85f794020c420767e32b91e086bde94094456ab076eadc0a3efa081c8384aa54"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\GameBar_2.624.1111.0_x64.appx",
+   "size": 1874710,
+   "sha256": "7e3d49a93e174ce9ff90db2e9968bc67d1b7ab94be7f8026ca3ddeccd20d9876"
+  },
+  {
+   "name": "Apps\\IPA\\XboxGamingOverlay\\Microsoft.XboxGamingOverlay_8wekyb3d8bbwe.appxbundle",
+   "size": 9113,
+   "sha256": "e217b049de925208355e8ab1b54656a67e7d5bd4a9968612b5f6a3f89d223923"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\Microsoft.XboxIdentityProvider_8wekyb3d8bbwe.appxbundle",
+   "size": 8993,
+   "sha256": "fdb0fb36f74621bdb63a51f6496491483456d9adc7cee35cdab2b4aeab7a7c0a"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\XboxIdp_12.110.15002.0_scale-125.appx",
+   "size": 10733,
+   "sha256": "5883b782b4565a9d419a603fff0d71a0dd62d670670ddd9e30d8aa2f2b5f3e3f"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\XboxIdp_12.110.15002.0_scale-150.appx",
+   "size": 10740,
+   "sha256": "8b72c86a92788ddcb36f2c25d88ddab69661cf09c120654770300c031eef2c03"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\XboxIdp_12.110.15002.0_scale-200.appx",
+   "size": 10777,
+   "sha256": "e61dcffa6e5a44b0e87946235d11c01c114d4386d08ff8e54c20e51936866d84"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\XboxIdp_12.110.15002.0_scale-400.appx",
+   "size": 11051,
+   "sha256": "fa3f2e4d6e58a18d4b92f60f9aea8bf8c81d0cd62ce93defa76164baaa29f3a5"
+  },
+  {
+   "name": "Apps\\IPA\\XboxIdentityProvider\\XboxIdp_12.110.15002.0_x64.appx",
+   "size": 4701862,
+   "sha256": "7beddc3802d2e908b722f90e38a0fb68bad361d4e1c7c4925e0f14a6097f7e28"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\Microsoft.XboxSpeechToTextOverlay_8wekyb3d8bbwe.appxbundle",
+   "size": 8301,
+   "sha256": "69af44989a1bdb202b26640533ce00cdb9d3f522cad34f57593444fc745f20cb"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\SpeechToTextOverlay_1.97.17002.0_scale-100.msix",
+   "size": 38237,
+   "sha256": "217dcdb7065a9dd5f7a822c62404420c494b8e16e24b14f5eb77ae8c121ca5c2"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\SpeechToTextOverlay_1.97.17002.0_scale-125.msix",
+   "size": 49786,
+   "sha256": "6cf2a68f924b5110a5c3637615bf9f3e365e36735778840352be21cfb7d211c7"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\SpeechToTextOverlay_1.97.17002.0_scale-150.msix",
+   "size": 62543,
+   "sha256": "16cdc63ad58b24e774ad44100f5ea0cf9f3fc8e35cadf4bd6a5c459311a6c966"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\SpeechToTextOverlay_1.97.17002.0_scale-400.msix",
+   "size": 219649,
+   "sha256": "dc3bf9a297795f496819883438c6533cf26b39df467c0e3c5a531b97dddafd16"
+  },
+  {
+   "name": "Apps\\IPA\\XboxSpeechToTextOverlay\\SpeechToTextOverlay_1.97.17002.0_x64.msix",
+   "size": 427690,
+   "sha256": "66ea1b1708217c312b3e7b21a4e4d888e8e8ae672c1ebcea148cdddacd5ec0e4"
+  },
+  {
+   "name": "Apps\\IPA\\XboxTCUI\\Microsoft.Xbox.TCUI_8wekyb3d8bbwe.appxbundle",
+   "size": 9614,
+   "sha256": "143694fb058a9b26c4b7cad0e81e6992598a076b91a1ef45adf0d163da34a691"
+  },
+  {
+   "name": "Apps\\IPA\\XboxTCUI\\TCUI-App_1.23.28005.0_x64.appx",
+   "size": 3148801,
+   "sha256": "2e35f1a02f817c2ff7bdb2667c107d9486a9201037a07598b78f0c72a626bc5d"
   }
  ]
 }

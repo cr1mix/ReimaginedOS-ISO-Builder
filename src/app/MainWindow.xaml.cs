@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using System.Windows.Threading;
 
 namespace ReimaginedOS.IsoBuilder
 {
@@ -40,12 +41,13 @@ namespace ReimaginedOS.IsoBuilder
         private readonly Page[] _pages;
         private readonly Session _session = new Session();
         private TaskCompletionSource<bool> _dialog;
-        private bool _closing;
+        private bool _closing, _installing;
         private int _index;
 
         public MainWindow()
         {
             InitializeComponent();
+            FitScreen();
             _pages = new Page[] { new EditionPage(), new CustomPage(), new WindowsPage(), new ReadyPage(), new BuildPage(), new DonePage() };
             foreach (var page in _pages) page.Attach(this, _session);
             for (var i = 0; i < StepNames.Length; i++)
@@ -56,6 +58,24 @@ namespace ReimaginedOS.IsoBuilder
                 Steps.Children.Add(new Border { Height = 48, CornerRadius = new CornerRadius(24), Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 0, 4), Child = row });
             }
             Show(0);
+            ContentRendered += Opened;
+        }
+
+        private void FitScreen()
+        {
+            var screen = SystemParameters.WorkArea;
+            var scale = Math.Min(1, Math.Min(screen.Width / MinWidth, screen.Height / MinHeight));
+            if (scale < 1) Root.LayoutTransform = new ScaleTransform(scale, scale);
+            MinWidth *= scale;
+            MinHeight *= scale;
+            Width = Math.Min(Width, screen.Width);
+            Height = Math.Min(Height, screen.Height);
+        }
+
+        private async void Opened(object sender, EventArgs e)
+        {
+            ContentRendered -= Opened;
+            await GetToolsAsync();
         }
 
         private Page Current => _pages[_index];
@@ -112,9 +132,43 @@ namespace ReimaginedOS.IsoBuilder
             DialogText.Text = text;
             Set(DialogYes, yes);
             Set(DialogNo, no);
+            DialogButtons.Visibility = Visibility.Visible;
             Scrim.Visibility = Visibility.Visible;
             DialogYes.Focus();
             return _dialog.Task;
+        }
+
+        public async Task<bool> InstallAsync(string title, string text, Func<Task> install)
+        {
+            DialogTitle.Text = title;
+            DialogText.Text = text;
+            DialogButtons.Visibility = Visibility.Collapsed;
+            Scrim.Visibility = Visibility.Visible;
+            string problem = null;
+            var clock = Stopwatch.StartNew();
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            timer.Tick += (s, e) => DialogText.Text = $"{text}\n\n{(int)clock.Elapsed.TotalMinutes}:{clock.Elapsed.Seconds:00} so far";
+            timer.Start();
+            _installing = true;
+            try { await install(); }
+            catch (Exception ex) { problem = ex.Message; }
+            finally { _installing = false; timer.Stop(); }
+            Scrim.Visibility = Visibility.Collapsed;
+            if (problem != null) await AskAsync("That didn't work", problem, "OK", null);
+            return problem == null;
+        }
+
+        public async Task<bool> GetToolsAsync()
+        {
+            var basics = PcTools.MissingBasics;
+            if (basics.Length > 0)
+            {
+                await AskAsync("Parts of Windows are missing", $"This PC doesn't have {string.Join(", ", basics)}. They come with Windows and can't be downloaded on their own. Repair Windows or build on another PC.", "OK", null);
+                return false;
+            }
+            if (!PcTools.NeedsKit) return true;
+            if (!await AskAsync("Download Microsoft's image tools?", $"The build needs something that doesn't work on this PC: {PcTools.MissingNames}.\n\nI can download Microsoft's free Deployment Tools (Windows ADK, about 100 MB) and install them for you. Windows asks for administrator permission.", "Download and install", "Not now")) return false;
+            return await InstallAsync("Installing the image tools", "Downloading them from Microsoft and installing them. This can take a few minutes.", PcTools.InstallKitAsync);
         }
 
         private void Dialog_Click(object sender, RoutedEventArgs e)
@@ -125,6 +179,7 @@ namespace ReimaginedOS.IsoBuilder
 
         private async void Window_Closing(object sender, CancelEventArgs e)
         {
+            if (_installing) { e.Cancel = true; return; }
             if (_closing || !Current.Busy) return;
             e.Cancel = true;
             await Task.Yield();
@@ -143,7 +198,7 @@ namespace ReimaginedOS.IsoBuilder
             if (Directory.Exists(folder)) Process.Start("explorer.exe", "\"" + folder + "\"");
         }
 
-        private void Next_Click(object sender, RoutedEventArgs e) => Current.Next();
+        private void Next_Click(object sender, RoutedEventArgs e) { if (Scrim.Visibility != Visibility.Visible) Current.Next(); }
         private void Back_Click(object sender, RoutedEventArgs e) => Current.Back();
         private void Extra_Click(object sender, RoutedEventArgs e) => Current.Extra();
         private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
