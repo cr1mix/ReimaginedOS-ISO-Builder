@@ -11,6 +11,7 @@ namespace ReimaginedOS.IsoBuilder
     {
         public string Name { get; private set; }
         public string Problem { get; private set; }
+        public bool Windows10 { get; private set; }
 
         private const string Original = "Use an ISO that comes straight from Microsoft, or pick one of the other versions in the list and I download it for you.";
 
@@ -75,16 +76,18 @@ namespace ReimaginedOS.IsoBuilder
         private static WindowsImage Check(XmlDocument list)
         {
             var pro = list.SelectNodes("/WIM/IMAGE").Cast<XmlNode>().FirstOrDefault(i => Text(i, "WINDOWS/EDITIONID") == "Professional");
-            if (pro == null) return new WindowsImage { Problem = $"There's no Windows 11 Pro inside this file. {Original}" };
+            if (pro == null) return new WindowsImage { Problem = $"There's no Windows Pro inside this file. {Original}" };
             int.TryParse(Text(pro, "WINDOWS/VERSION/BUILD"), out var build);
             if (Text(pro, "WINDOWS/ARCH") != "9") return new WindowsImage { Problem = $"This isn't the 64-bit (x64) Windows. {Original}" };
-            if (build < 26100) return new WindowsImage { Problem = $"This is {Release(build)}, which is too old. ReimaginedOS needs Windows 11 24H2, 25H2 or 26H2. {Original}" };
+            int.TryParse(Text(pro, "WINDOWS/VERSION/SPBUILD"), out var update);
+            var ten = build >= 19041 && build <= 19045 && update >= 2006;
+            if (build < 26100 && !ten) return new WindowsImage { Problem = $"This is {Release(build)}, which is too old. ReimaginedOS needs Windows 11 24H2, 25H2 or 26H2, or Windows 10 22H2. {Original}" };
             var languages = pro.SelectNodes("WINDOWS/LANGUAGES/LANGUAGE").Cast<XmlNode>().Select(l => l.InnerText).ToArray();
             if (!languages.Contains("en-US")) return new WindowsImage { Problem = $"This Windows is in {string.Join(", ", languages)}. ReimaginedOS needs English (United States), en-US. {Original}" };
-            return new WindowsImage { Name = $"Windows 11 build {build}.{Text(pro, "WINDOWS/VERSION/SPBUILD")}" };
+            return new WindowsImage { Windows10 = ten, Name = ten ? $"Windows 10 build 19045.{update}" : $"Windows 11 build {build}.{update}" };
         }
 
-        private static string Release(int build) => build < 22000 ? "Windows 10" : build < 22621 ? "Windows 11 21H2" : build < 22631 ? "Windows 11 22H2" : build == 22631 ? "Windows 11 23H2" : $"Windows 11 build {build}";
+        private static string Release(int build) => build < 19041 ? "an old Windows 10" : build < 22000 ? "a Windows 10 from before 22H2" : build < 22621 ? "Windows 11 21H2" : build < 22631 ? "Windows 11 22H2" : build == 22631 ? "Windows 11 23H2" : $"Windows 11 build {build}";
 
         private static string Text(XmlNode node, string path) => node?.SelectSingleNode(path)?.InnerText ?? "";
     }

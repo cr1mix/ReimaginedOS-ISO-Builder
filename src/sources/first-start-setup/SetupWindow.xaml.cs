@@ -83,7 +83,7 @@ namespace ReimaginedOS.Setup
             _openShell = Opt("Open-Shell", "A classic Start menu.", false);
 
             void P(string script, string title, string desc) => _prefs.Add(new Pref { Script = script, Title = title, Desc = desc });
-            if (!x)
+            if (!x && !Sys.IsWindows10)
             {
                 P(@"5-Taskbar\Centered-Taskbar\Centered-Taskbar.ps1", "Centered taskbar", "Taskbar icons in the middle. Off puts them on the left.");
                 P(@"6-Explorer\Classic-Context-Menu\Classic-Context-Menu.ps1", "Classic right-click menu", "The full menu straight away, without \"Show more options\".");
@@ -594,6 +594,8 @@ namespace ReimaginedOS.Setup
                     return ok;
                 } });
             }
+            if (Sys.IsWindows10)
+                _jobs.Add(new Job { Title = "App Installer (winget, 300 MB)", NeedsInternet = true, Run = () => RunLogged("winget", Sys.RunScriptAsync(S(@"16-Apps\Install-Apps\Install-App.ps1"), "-App Winget")) });
             if (_browser != "None") Cmd(true, _browser, $@"16-Apps\Install-Apps\{_browser}-Run.cmd", net: true);
             Cmd(_zip.On, "7-Zip", @"16-Apps\Install-Apps\7-Zip-Run.cmd", net: true);
             Cmd(_gaming.On, "Gaming Essentials", @"16-Apps\Runtimes\Gaming-Essentials-Run.cmd", net: true);
@@ -602,6 +604,8 @@ namespace ReimaginedOS.Setup
                 Cmd(_store.On, "Microsoft Store", @"16-Apps\Microsoft-Store\Install-Run.cmd", net: true);
                 Cmd(_openShell.On, "Open-Shell", @"16-Apps\Install-Apps\OpenShell-Run.cmd", net: true);
             }
+            if (Sys.IsWindows10)
+                _jobs.Add(new Job { Title = "Windows apps", Run = () => RunLogged("Windows apps", Sys.RunAsync(Sys.PowerShell, Sys.RegisterAppsArgs, null, 300000)) });
             Log.Write("jobs: " + string.Join(", ", _jobs.Select(j => j.Title)));
         }
 
@@ -733,6 +737,7 @@ namespace ReimaginedOS.Setup
         {
             if (_applying) return;
             Log.Write(skipped ? "skipped by the user" : $"finished (restart={restart})");
+            if (skipped && Sys.IsWindows10) Sys.Fire(Sys.PowerShell, Sys.RegisterAppsArgs);
             Sys.MarkDone(skipped);
             if (restart) Sys.Fire("shutdown.exe", "/r /t 2");
             _closing = true;

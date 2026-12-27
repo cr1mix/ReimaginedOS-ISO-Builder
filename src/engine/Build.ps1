@@ -225,11 +225,37 @@ function Open-Source {
     elseif ([IO.Path]::GetExtension($SourceIso) -eq '.esd') { if ($Stage -contains 'Prepare') { Expand-SourceEsd } else { $P.Iso = "$($P.Work)\source"; $P.Install = $SourceIso } }
     else { Open-SourceIso }
     Assert-Media
+    $script:Win10 = [Diagnostics.FileVersionInfo]::GetVersionInfo("$($P.Iso)\sources\setup.exe").FileBuildPart -lt 22000
+    if ($Win10) { Set-Windows10Rules }
+}
+function Set-Windows10Rules {
+    if (-not (Has 'keep-edge')) { $script:DeprovisionSystemApps += 'Microsoft.MicrosoftEdge_8wekyb3d8bbwe' }
+    if ($NoDefender) {
+        $script:DeprovisionSystemApps += 'Microsoft.Windows.SecHealthUI_cw5n1h2txyewy'
+        $script:DefenderPaths += 'Windows\SystemApps\Microsoft.Windows.SecHealthUI_cw5n1h2txyewy'
+    }
+    if (Has 'keep-gamebar') { $script:KeepAppx += 'Microsoft.XboxGameOverlay'; $script:DropAppx += 'Microsoft.XboxApp' }
+    if (Has 'no-notepad') { $script:RemoveCapabilities += 'Microsoft.Windows.Notepad' }
+    Note 'Windows 10 rules are on'
+}
+function Set-Windows10Start {
+    $pins = '<taskbar:DesktopApp DesktopApplicationID="Microsoft.Windows.Explorer" />'
+    if (Has 'keep-edge') { $pins += '<taskbar:DesktopApp DesktopApplicationID="MSEdge" />' }
+    if (Has 'keep-store') { $pins += '<taskbar:UWA AppUserModelID="Microsoft.WindowsStore_8wekyb3d8bbwe!App" />' }
+    $xml = [IO.File]::ReadAllText("$($P.Tpl)\start-windows10.xml").Replace('{{PINS}}', $pins)
+    if ($Bare -or (Has 'no-toolbox')) { $xml = $xml -replace '(?m)^.*ReimaginedOS ToolBox\.lnk.*\r?\n', '' }
+    $null = [xml]$xml
+    $dst = Join-Path $P.Mount 'Users\Default\AppData\Local\Microsoft\Windows\Shell'
+    New-Item -ItemType Directory -Force $dst | Out-Null
+    [IO.File]::WriteAllText("$dst\LayoutModification.xml", $xml, (New-Object Text.UTF8Encoding $false))
+    Note 'Start and taskbar: ReimaginedOS layout for Windows 10'
 }
 function Assert-Source($img) {
     $w = $img.WINDOWS
-    if ($w.ARCH -ne '9') { throw 'This is not the 64-bit (x64) Windows 11.' }
-    if ([int]$w.VERSION.BUILD -lt 26100) { throw "Windows build $($w.VERSION.BUILD) is too old. ReimaginedOS needs 24H2 (26100) or newer." }
+    if ($w.ARCH -ne '9') { throw 'This is not the 64-bit (x64) Windows.' }
+    $build = [int]$w.VERSION.BUILD
+    $ten = $build -ge 19041 -and $build -le 19045 -and [int]$w.VERSION.SPBUILD -ge 2006
+    if ($build -lt 26100 -and -not $ten) { throw "Windows build $build.$($w.VERSION.SPBUILD) is too old. ReimaginedOS needs Windows 11 24H2 or newer, or Windows 10 22H2." }
     if (@($w.LANGUAGES.LANGUAGE) -notcontains 'en-US') { throw 'This Windows is not in English (United States), which ReimaginedOS needs.' }
 }
 function Open-SourceIso {
@@ -535,6 +561,7 @@ function Invoke-ExtremeSlim([string]$M) {
 
     $cbs = 'Windows\SystemApps\MicrosoftWindows.Client.CBS_cw5n1h2txyewy'
     if (Remove-ImagePath "$cbs\SearchHost.exe") { Note 'Extreme: SearchHost.exe removed (Windows search UI)' }
+    if ($Win10 -and (Remove-ImagePath 'Windows\SystemApps\Microsoft.Windows.Search_cw5n1h2txyewy\SearchApp.exe')) { Note 'Extreme: SearchApp.exe removed (Windows 10 search UI)' }
 }
 
 $BareTrim = @(
@@ -909,6 +936,8 @@ function Invoke-Service {
     }
     if (-not (Test-Path "$($P.RustApps)\reimaginedos_deskorder.exe")) { throw "reimaginedos_deskorder.exe missing in $($P.RustApps)" }
     Copy-ToImage "$($P.RustApps)\reimaginedos_deskorder.exe" 'Windows\ReimaginedOS\Helpers\reimaginedos_deskorder.exe'
+
+    if ($Win10) { Set-Windows10Start }
 
     Step 'ToolBox and first boot'
     $wsh = New-Object -ComObject WScript.Shell
@@ -1290,7 +1319,22 @@ function Invoke-OfflineRegistry([string]$M, $plan, [string]$rosData) {
             foreach ($v in $own) { $manual += [pscustomobject]@{ Kind = 'regval'; Op = 'add'; Path = $v[0]; Name = $v[1]; Type = $v[2]; Data = $v[3]; Source = 'Custom ISO' } }
             foreach ($n in 'SupportHours', 'SupportURL') { $manual += [pscustomobject]@{ Kind = 'regval'; Op = 'delete'; Path = 'HKLM\OFFLINE_SOFTWARE\Microsoft\Windows\CurrentVersion\OEMInformation'; Name = $n; Type = ''; Data = ''; Source = 'Custom ISO: no support' } }
         }
+        if (-not (Has 'keep-edge')) { $manual += [pscustomobject]@{ Kind = 'regkey'; Op = 'delete'; Path = 'HKLM\OFFLINE_SOFTWARE\Classes\MSEdgeHTM'; Name = ''; Type = ''; Data = ''; Source = 'web links: Edge is not installed' } }
         foreach ($o in $manual) { $all.Add($o) }
+        if (Has 'keep-gamebar') {
+            $gameOff = '\\AllowGameDVR\|value$', '\\Policies\\Microsoft\\Windows\\GameDVR\|AllowGameDVR$', '\\CurrentVersion\\GameDVR\|(App|Audio|Cursor)CaptureEnabled$', '\\GameBar\|AppCaptureEnabled$', '\\GameConfigStore\|GameDVR_Enabled$', 'GameBar\.PresenceServer\.Internal\.PresenceWriter\|ActivationType$' -join '|'
+            $rest = New-Object System.Collections.Generic.List[object]
+            foreach ($o in $all) { if ("$($o.Path)|$($o.Name)" -notmatch $gameOff) { $rest.Add($o) } }
+            Note "Game Bar: $($all.Count - $rest.Count) settings that turn it off left out"
+            $all = $rest
+        }
+        if ($Win10) {
+            $startKey = '^HKLM\\OFFLINE_DEFAULT\\Software\\Microsoft\\Windows\\CurrentVersion\\Start(\\|$)'
+            $rest = New-Object System.Collections.Generic.List[object]
+            foreach ($o in $all) { if ($o.Path -notmatch $startKey) { $rest.Add($o) } }
+            Note "Windows 10 Start: $($all.Count - $rest.Count) Windows 11 settings left out"
+            $all = $rest
+        }
 
         $userClasses = @($all | Where-Object { $_.Path -match '^HKLM\\OFFLINE_DEFAULT\\Software\\Classes\\' })
         if ($userClasses.Count) {
@@ -1536,6 +1580,12 @@ function Invoke-Boot {
         Get-Content $cf | & $P.Wimlib update "$($P.Wim)\boot-setup.wim" 1
         if ($LASTEXITCODE -ne 0) { throw "wimlib update (boot.wim trim) failed: $LASTEXITCODE" }
         Note "boot.wim (Baremetal): classic Setup (ConX Setup removed), SysWOW64 and $($sxs.Count) x86/wow64 WinSxS folders, $($deltas.Count) WinSxS delta folders, PXE/DVD/CJK boot files removed"
+    } elseif ($Win10) {
+        $wiz = "$($P.Work)\spwiz"; if (Test-Path $wiz) { Remove-Item $wiz -Recurse -Force }
+        Invoke-Native $P.Wimlib @('extract', "$($P.Wim)\boot-setup.wim", '1', '/sources/spwizimg.dll', "--dest-dir=$wiz", '--no-acls')
+        Set-SetupWizardBackground "$wiz\spwizimg.dll" "$($P.Brand)\setup\background.bmp"
+        Invoke-Wimlib-Update "$($P.Wim)\boot-setup.wim" 1 @("add '$wiz\spwizimg.dll' '\sources\spwizimg.dll'")
+        Note 'boot.wim: ReimaginedOS background in Windows 10 Setup'
     }
     Invoke-Native $P.Wimlib @('export', "$($P.Wim)\boot-setup.wim", '1', "$($P.Wim)\boot.wim", '--boot', '--compress=LZX:100', '--recompress')
     Note ("boot.wim: Setup image only, branded background, {0:N0} MB" -f ((Get-Item "$($P.Wim)\boot.wim").Length / 1MB))

@@ -1,6 +1,6 @@
 # ReimaginedOS ISO Builder
 
-Builds a ReimaginedOS ISO on your own PC. The app downloads Windows 11 from Microsoft, checks it, and turns it into the edition you pick. No modified Windows files are shared here.
+Builds a ReimaginedOS ISO on your own PC. The app downloads Windows from Microsoft, checks it, and turns it into the edition you pick. No modified Windows files are shared here.
 
 ## Editions
 
@@ -24,7 +24,7 @@ Windows then calls itself a Custom ISO. **There is no support for custom ISOs, a
 
 ## What you need
 
-- Windows 11 or Windows 10 22H2, 64-bit. The ISO you build is always Windows 11
+- Windows 11 or Windows 10 22H2, 64-bit
 - About 45 GB of free space on an NTFS drive, or 70 GB when the files come from the update servers
 - 8 GB of RAM. With 10 GB free, the app can use the faster compression
 - Administrator permission, only while the image is being built
@@ -44,7 +44,8 @@ Windows then calls itself a Custom ISO. **There is no support for custom ISOs, a
 | 26H2, build 26300.9457 (recommended) | The ISO on Microsoft's download page, checked against its SHA-256 |
 | Newest build | The ESD that Microsoft's Media Creation Tool uses, checked against Microsoft's own list |
 | 24H2, build 26100.4349 | The Media Creation Tool ESD for 24H2 |
-| My own ISO | An original Microsoft ISO of 24H2, 25H2 or 26H2, 64-bit, English (United States), with Pro inside. 23H2 and older don't work |
+| Windows 10 22H2, build 19045.3803 | The Media Creation Tool ESD for Windows 10. For PCs that can't run Windows 11: Microsoft ended free security updates for Windows 10 in October 2025 |
+| My own ISO | An original Microsoft ISO: Windows 11 24H2, 25H2 or 26H2, or Windows 10 22H2. 64-bit, English (United States), with Pro inside. Windows 11 23H2 and older don't work |
 
 ReimaginedOS is made and tested on 26300.9457.
 
@@ -55,7 +56,7 @@ If Microsoft's page no longer offers build 26300.9457, the app gets the same bui
 | What you see | What to do |
 |---|---|
 | "Windows did not give the ISO a drive letter" | That was version 1.0.0. Get the newest version, it doesn't mount the ISO anymore |
-| Your ISO is too old | 23H2 and older don't work. Use 24H2, 25H2 or 26H2, or let the app download one |
+| Your ISO is too old | Use Windows 11 24H2, 25H2 or 26H2, or Windows 10 22H2, or let the app download one. Windows 11 21H2 to 23H2 don't work |
 | DISM or another tool is missing | Press **Download and install**. The app gets Microsoft's free tools and installs them for you |
 | "robocopy failed (16)" | The build folder has a space in its name. Fixed in 1.0.2, so get the newest version |
 | Someone has already changed this ISO | Use an ISO that comes straight from Microsoft, not one made by someone else or by the builder |

@@ -27,6 +27,7 @@ namespace ReimaginedOS.IsoBuilder
         public long Size { get; set; }
         public string Hash { get; set; }
         public string Suffix { get; private set; } = "";
+        public bool Windows10 { get; set; }
         public bool Tested => Kind == SourceKind.MicrosoftPage;
         public string SizeText => Size > 0 ? Session.Size(Size) : "";
 
@@ -53,8 +54,15 @@ namespace ReimaginedOS.IsoBuilder
             },
             new WindowsSource
             {
+                Kind = SourceKind.Direct, Title = "Windows 10 22H2, build 19045.3803", Suffix = "-win10", Windows10 = true,
+                Note = "For PCs that can't run Windows 11. Free security updates ended in October 2025.",
+                FileName = "Windows10_22H2_19045.3803_x64_en-us.esd", Size = 4164077935, Hash = "e35f49be74010d22e1bf9d2f200e48f3f7fd0a66",
+                Url = "http://dl.delivery.mp.microsoft.com/filestreamingservice/files/f7d48c2e-eb2c-4f13-97e1-45a08c90bcfe/19045.3803.231204-0204.22h2_release_svc_refresh_CLIENTCONSUMER_RET_x64FRE_en-us.esd"
+            },
+            new WindowsSource
+            {
                 Kind = SourceKind.OwnFile, Title = "My own ISO", Suffix = "-own-iso",
-                Note = "An original Microsoft ISO of 24H2, 25H2 or 26H2, 64-bit, English (United States), with Pro inside."
+                Note = "An original Microsoft ISO: Windows 11 24H2 to 26H2, or Windows 10 22H2. 64-bit, English (United States), with Pro inside."
             }
         };
 

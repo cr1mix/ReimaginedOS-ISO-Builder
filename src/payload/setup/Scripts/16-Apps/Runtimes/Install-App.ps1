@@ -1,5 +1,5 @@
 param([Parameter(Mandatory)][ValidateSet('Brave', 'Firefox', 'Chrome', 'VCRuntimes', 'OpenShell', 'WebView2', 'NVCleanstall', 'DDU',
-        'DirectX', 'DotNet-Desktop', 'DotNet35', '7-Zip', 'Gaming-Essentials')][string]$App)
+        'DirectX', 'DotNet-Desktop', 'DotNet35', '7-Zip', 'Gaming-Essentials', 'Winget')][string]$App)
 # ReimaginedOS ISO - downloads installers from the official vendor URLs (needs internet). Nothing here is in the ISO.
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # the progress bar makes Invoke-WebRequest many times slower on PowerShell 5.1
@@ -18,10 +18,35 @@ function Get-File([string]$url, [string]$name) {
 # winget (App Installer, kept in the image) checks the vendor installer against the hash in its manifest
 function Install-Winget([string]$id) {
     $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $wg -and [Environment]::OSVersion.Version.Build -lt 22000) { Add-Winget; $wg = Get-Command (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe') -ErrorAction SilentlyContinue }
     if (-not $wg) { throw 'winget (App Installer) not found' }
     Write-Output "winget install $id"
     & $wg.Source install --id $id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { throw "winget exit code $LASTEXITCODE" }   # -1978335189: already installed
+}
+# Windows 10 has no winget: App Installer and the packages it needs, from Microsoft's winget-cli releases
+function Add-Winget {
+    $wg = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
+    if (Test-Path $wg) { Write-Output 'winget is already installed'; Add-WingetSource; return }
+    $base = 'https://github.com/microsoft/winget-cli/releases/latest/download'
+    $zip = Join-Path $tmp 'dependencies.zip'
+    Write-Output "downloading $base/DesktopAppInstaller_Dependencies.zip"
+    Invoke-WebRequest "$base/DesktopAppInstaller_Dependencies.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 900
+    Expand-Archive $zip "$tmp\dependencies" -Force
+    foreach ($f in Get-ChildItem "$tmp\dependencies\x64" -Filter *.appx) {
+        try { Add-AppxPackage $f.FullName -ErrorAction Stop; Write-Output "installed $($f.Name)" }
+        catch { Write-Output "skipped $($f.Name): $($_.Exception.Message)" }
+    }
+    Add-AppxPackage (Get-File "$base/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" 'AppInstaller.msixbundle') -ForceApplicationShutdown
+    for ($i = 0; $i -lt 30 -and -not (Test-Path $wg); $i++) { Start-Sleep 1 }
+    if (-not (Test-Path $wg)) { throw 'winget did not show up after the install' }
+    Add-WingetSource
+}
+# without this package a fresh winget on Windows 10 stops with 0x8a15000f (source data missing)
+function Add-WingetSource {
+    if (Get-AppxPackage Microsoft.Winget.Source*) { return }
+    Add-AppxPackage (Get-File 'https://cdn.winget.microsoft.com/cache/source2.msix' 'source2.msix')
+    Write-Output 'winget package list installed'
 }
 function Start-Installed([string[]]$candidates) {
     foreach ($c in $candidates) { $f = Get-Item $c -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { Start-Process $f.FullName; return } }
@@ -49,6 +74,10 @@ function Install-Net { Install-Winget 'Microsoft.DotNet.DesktopRuntime.8' }
 # plugged in (sources\sxs: offline, fast), else downloaded from Windows Update. (VM test 2026-12-12: the Windows Update
 # path took 13 min and failed with 14098 "component store corrupted" while rebuilding an old component from deltas.)
 function Install-Net35 {
+    # Extreme ships it enabled (its stripped component store can't add features later); same for a repeat run
+    if ((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v3.5' -ErrorAction SilentlyContinue).Install -eq 1) {
+        Write-Output '.NET Framework 3.5: already enabled'; return
+    }
     $src = Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | ForEach-Object { Join-Path $_.Root 'sources\sxs' } |
         Where-Object { Test-Path (Join-Path $_ 'microsoft-windows-netfx3-ondemand-package*.cab') } | Select-Object -First 1
     if ($src) {
@@ -63,6 +92,7 @@ function Install-Net35 {
 }
 try {
     switch ($App) {
+        'Winget' { Add-Winget }
         'DirectX' { Install-DX }
         'DotNet-Desktop' { Install-Net }
         'DotNet35' { Install-Net35 }

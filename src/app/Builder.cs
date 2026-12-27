@@ -23,7 +23,7 @@ namespace ReimaginedOS.IsoBuilder
 
         public static readonly Phase[] All =
         {
-            new Phase("Unpacking Windows", "Taking Windows 11 Pro out of Microsoft's file and opening it for changes.", "Prepare", "Service install image", "Windows updates"),
+            new Phase("Unpacking Windows", "Taking Windows Pro out of Microsoft's file and opening it for changes.", "Prepare", "Service install image", "Windows updates"),
             new Phase("Removing the extras", "Taking out the apps and features this ISO doesn't need.", "Appx", "Capabilities and features", "Files", "WinRE (slim)", "Extreme: slim", "Baremetal: slim"),
             new Phase("Adding ReimaginedOS", "Putting in the look, the tools and the first-start setup.", "Branding files", "ToolBox and first boot"),
             new Phase("Applying the settings", "Writing the privacy and performance settings into the image.", "Offline registry", "Extreme: Defender"),

@@ -31,6 +31,7 @@ namespace ReimaginedOS.Setup
         public static bool IsExtreme => Edition.Equals("Extreme", StringComparison.OrdinalIgnoreCase);
         public static string Version => Hklm(RosKey, "Version") as string ?? "0.3";
         public static bool SetupDone => Hklm(RosKey, "SetupDone") != null;
+        public static bool IsWindows10 => int.TryParse(Hklm(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "CurrentBuildNumber") as string, out var build) && build < 22000;
 
         public static string RealShell
         {
@@ -205,6 +206,25 @@ namespace ReimaginedOS.Setup
         public static Task<(int Code, string Output)> RunCmdAsync(string cmdFile) =>
             RunAsync(Cmd, $"/d /c \"\"{cmdFile}\" /silent\"", Path.GetDirectoryName(cmdFile));
 
+        public static string RegisterAppsArgs => "-NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(@"
+$ErrorActionPreference = 'SilentlyContinue'; $ProgressPreference = 'SilentlyContinue'
+function Get-Missing {
+    $have = @((Get-AppxPackage).PackageFamilyName)
+    Get-AppxProvisionedPackage -Online | ForEach-Object { $_.DisplayName + '_' + $_.PublisherId } | Where-Object { $have -notcontains $_ } | Sort-Object -Unique
+}
+foreach ($try in 1..3) {
+    $missing = @(Get-Missing)
+    if (-not $missing) { break }
+    foreach ($family in $missing) {
+        try { Add-AppxPackage -RegisterByFamilyName -MainPackage $family -ErrorAction Stop; 'registered ' + $family }
+        catch { $family + ': ' + $_.Exception.Message.Split([char]10)[0] }
+    }
+}
+$missing = @(Get-Missing)
+if ($missing) { 'still missing: ' + ($missing -join ', '); exit 1 }
+exit 0
+"));
+
         public static async Task<bool> WaitForInternetAsync(TimeSpan max)
         {
             var until = DateTime.Now + max;
@@ -231,6 +251,7 @@ namespace ReimaginedOS.Setup
         public static async Task<bool> WaitForWingetAsync(TimeSpan max)
         {
             var wg = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Microsoft\WindowsApps\winget.exe");
+            if (IsWindows10) return File.Exists(wg);
             var until = DateTime.Now + max;
             var registered = false;
             while (DateTime.Now < until)

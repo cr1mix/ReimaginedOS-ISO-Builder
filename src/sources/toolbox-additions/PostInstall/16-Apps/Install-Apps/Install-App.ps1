@@ -1,5 +1,5 @@
 ﻿param([Parameter(Mandatory)][ValidateSet('Brave', 'Firefox', 'Chrome', 'VCRuntimes', 'OpenShell', 'WebView2', 'NVCleanstall', 'DDU',
-        'DirectX', 'DotNet-Desktop', 'DotNet35', '7-Zip', 'Gaming-Essentials')][string]$App)
+        'DirectX', 'DotNet-Desktop', 'DotNet35', '7-Zip', 'Gaming-Essentials', 'Winget')][string]$App)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $tmp = Join-Path $env:TEMP 'ReimaginedOS-Install'; New-Item -ItemType Directory -Force $tmp | Out-Null
@@ -14,10 +14,33 @@ function Get-File([string]$url, [string]$name) {
 }
 function Install-Winget([string]$id) {
     $wg = Get-Command winget.exe -ErrorAction SilentlyContinue
+    if (-not $wg -and [Environment]::OSVersion.Version.Build -lt 22000) { Add-Winget; $wg = Get-Command (Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe') -ErrorAction SilentlyContinue }
     if (-not $wg) { throw 'winget (App Installer) not found' }
     Write-Output "winget install $id"
     & $wg.Source install --id $id --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity
     if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne -1978335189) { throw "winget exit code $LASTEXITCODE" }
+}
+function Add-Winget {
+    $wg = Join-Path $env:LOCALAPPDATA 'Microsoft\WindowsApps\winget.exe'
+    if (Test-Path $wg) { Write-Output 'winget is already installed'; Add-WingetSource; return }
+    $base = 'https://github.com/microsoft/winget-cli/releases/latest/download'
+    $zip = Join-Path $tmp 'dependencies.zip'
+    Write-Output "downloading $base/DesktopAppInstaller_Dependencies.zip"
+    Invoke-WebRequest "$base/DesktopAppInstaller_Dependencies.zip" -OutFile $zip -UseBasicParsing -TimeoutSec 900
+    Expand-Archive $zip "$tmp\dependencies" -Force
+    foreach ($f in Get-ChildItem "$tmp\dependencies\x64" -Filter *.appx) {
+        try { Add-AppxPackage $f.FullName -ErrorAction Stop; Write-Output "installed $($f.Name)" }
+        catch { Write-Output "skipped $($f.Name): $($_.Exception.Message)" }
+    }
+    Add-AppxPackage (Get-File "$base/Microsoft.DesktopAppInstaller_8wekyb3d8bbwe.msixbundle" 'AppInstaller.msixbundle') -ForceApplicationShutdown
+    for ($i = 0; $i -lt 30 -and -not (Test-Path $wg); $i++) { Start-Sleep 1 }
+    if (-not (Test-Path $wg)) { throw 'winget did not show up after the install' }
+    Add-WingetSource
+}
+function Add-WingetSource {
+    if (Get-AppxPackage Microsoft.Winget.Source*) { return }
+    Add-AppxPackage (Get-File 'https://cdn.winget.microsoft.com/cache/source2.msix' 'source2.msix')
+    Write-Output 'winget package list installed'
 }
 function Start-Installed([string[]]$candidates) {
     foreach ($c in $candidates) { $f = Get-Item $c -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { Start-Process $f.FullName; return } }
@@ -56,6 +79,7 @@ function Install-Net35 {
 }
 try {
     switch ($App) {
+        'Winget' { Add-Winget }
         'DirectX' { Install-DX }
         'DotNet-Desktop' { Install-Net }
         'DotNet35' { Install-Net35 }

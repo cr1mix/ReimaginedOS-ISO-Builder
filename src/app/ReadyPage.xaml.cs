@@ -28,6 +28,8 @@ namespace ReimaginedOS.IsoBuilder
             Check(Session.Source.Tested ? 0 : 1, Path.GetFileNameWithoutExtension(Session.Source.FileName),
                 Session.Source.Tested ? "The version I tested, checked against its fingerprint." : "I haven't tested every edition with this version. If something breaks, use build 26300.9457.");
 
+            if (Session.Source.Windows10) Check(1, "Windows 10 is out of support", "Microsoft ended free security updates in October 2025. If this PC can run Windows 11, use that.");
+
             var space = Session.FreeSpace >= Session.SpaceForBuild;
             Check(space ? 0 : 2, $"{Session.Size(Session.FreeSpace)} free on {Session.Folder.Substring(0, 2)}",
                 space ? $"The ISO is saved as {Session.OutputIso}" : $"The build needs {Session.Size(Session.SpaceForBuild)}. Free up space or change the folder.");

@@ -36,7 +36,7 @@
     </local:Page.Resources>
     <DockPanel>
         <TextBlock DockPanel.Dock="Top" Text="Choose an edition" Style="{StaticResource Headline}" />
-        <TextBlock DockPanel.Dock="Top" Style="{StaticResource BodyText}" Margin="0,4,0,16" Text="The ISO is built on this PC from Microsoft's own Windows 11. The Windows you're using now isn't changed." />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource BodyText}" Margin="0,4,0,16" Text="The ISO is built on this PC from Microsoft's own Windows. The Windows you're using now isn't changed." />
         <Border x:Name="Warning" DockPanel.Dock="Bottom" Background="{StaticResource TertiaryContainer}" CornerRadius="16" Padding="20,14" Margin="0,16,0,0" Visibility="Collapsed">
             <CheckBox x:Name="Accept" Style="{StaticResource Check}" Checked="Accept_Changed" Unchecked="Accept_Changed">
                 <TextBlock x:Name="WarningText" Style="{StaticResource BodyText}" Foreground="{StaticResource OnTertiaryContainer}" />

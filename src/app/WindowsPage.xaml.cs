@@ -113,7 +113,7 @@ namespace ReimaginedOS.IsoBuilder
             var file = _found;
             if (source.Kind == SourceKind.OwnFile)
             {
-                var dialog = new OpenFileDialog { Filter = "Windows image|*.iso;*.esd", Title = "Choose the Windows 11 ISO (24H2 or newer)" };
+                var dialog = new OpenFileDialog { Filter = "Windows image|*.iso;*.esd", Title = "Choose the Windows ISO" };
                 if (dialog.ShowDialog(Shell) != true) return;
                 file = dialog.FileName;
             }
@@ -167,7 +167,7 @@ namespace ReimaginedOS.IsoBuilder
                 WebPanel.Visibility = Visibility.Hidden;
                 if (url == null) return await GetUpdateSetAsync(source, cancel);
                 ProgressPanel.Visibility = Visibility.Visible;
-                Say("Downloading Windows 11", "You can keep using your PC. If you stop, it carries on from here next time.", source.FileName, "", "");
+                Say(source.Windows10 ? "Downloading Windows 10" : "Downloading Windows 11", "You can keep using your PC. If you stop, it carries on from here next time.", source.FileName, "", "");
                 file = await Downloader.RunAsync(url, Path.Combine(Session.IsoFolder, source.FileName), source.Size, (bytes, speed) => Post(() => ShowBytes(bytes, source.Size, speed)), cancel);
             }
 
@@ -219,6 +219,7 @@ namespace ReimaginedOS.IsoBuilder
             var info = await WindowsImage.ReadAsync(file, Session.EngineBase);
             if (info.Problem != null) throw new InvalidDataException(info.Problem);
             source.FileName = info.Name;
+            source.Windows10 = info.Windows10;
             return file;
         }
 
