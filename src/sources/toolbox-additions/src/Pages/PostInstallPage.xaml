@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Page
+    x:Class="ReimaginedOS.ToolBox.Pages.PostInstallPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer x:Name="Scroll" Padding="{StaticResource PagePadding}">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MaxWidth="{StaticResource PageMaxWidth}" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <TextBlock Text="Post Install" Style="{StaticResource PageTitle}" />
+                <TextBlock Style="{StaticResource PageDescription}"
+                           Text="What to do after installing ReimaginedOS, in the order that works best. Every step is optional: skip what you don't need." />
+
+                <InfoBar x:Name="RestartBar" Margin="0,16,0,0" IsOpen="False" IsClosable="False" Severity="Informational" Title="Restart to finish"
+                         Message="Windows needs a restart for what was installed. Carry on here afterwards.">
+                    <InfoBar.ActionButton>
+                        <Button Content="Restart now" Click="Restart_Click" />
+                    </InfoBar.ActionButton>
+                </InfoBar>
+
+                <Grid Margin="1,20,0,10" ColumnSpacing="16">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="CountText" Text="Looking at your PC…" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                    <ProgressBar x:Name="Progress" Grid.Column="1" IsIndeterminate="True" VerticalAlignment="Center" AutomationProperties.Name="Steps done" />
+                    <Button x:Name="RefreshButton" Grid.Column="2" Content="Check again" IsEnabled="False" Click="Refresh_Click" />
+                </Grid>
+
+                <StackPanel x:Name="Rows" Spacing="{StaticResource CardSpacing}" />
+            </StackPanel>
+        </Grid>
+    </ScrollViewer>
+</Page>

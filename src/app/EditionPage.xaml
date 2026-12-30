@@ -15,7 +15,7 @@
         </Style>
         <DataTemplate x:Key="EditionTemplate" DataType="{x:Type local:Edition}">
             <DockPanel>
-                <Border DockPanel.Dock="Top" CornerRadius="16" Height="92">
+                <Border DockPanel.Dock="Top" CornerRadius="16" Height="74">
                     <Border.Background><ImageBrush ImageSource="{Binding Art}" Stretch="UniformToFill" /></Border.Background>
                 </Border>
                 <StackPanel Margin="12,16,12,4">
@@ -44,7 +44,8 @@
         </Border>
         <StackPanel>
             <UniformGrid x:Name="Cards" Rows="1" Margin="-6,0" />
-            <RadioButton x:Name="CustomCard" Style="{StaticResource CustomCard}" Margin="0,12,0,0" Checked="Card_Checked" AutomationProperties.Name="Custom">
+            <TextBlock Style="{StaticResource BodySmall}" Margin="0,8,0,0" Text="ISO sizes: build 26300.9457 (Balanced), 26300.10251 (Extreme, Baremetal). Idle figures: build 26300.9457 in a VM." />
+            <RadioButton x:Name="CustomCard" Style="{StaticResource CustomCard}" Margin="0,8,0,0" Checked="Card_Checked" AutomationProperties.Name="Custom">
                 <StackPanel>
                     <TextBlock Text="Custom" Style="{StaticResource Title}" />
                     <TextBlock Text="Pick the apps, settings and look yourself. No support for custom ISOs." Style="{StaticResource BodyText}" />

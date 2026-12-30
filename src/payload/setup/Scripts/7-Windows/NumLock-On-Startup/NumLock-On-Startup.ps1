@@ -1,4 +1,4 @@
-param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
 $ErrorActionPreference = 'SilentlyContinue'
 $user = 'HKCU:\Control Panel\Keyboard'
 $logon = 'Registry::HKEY_USERS\.DEFAULT\Control Panel\Keyboard'

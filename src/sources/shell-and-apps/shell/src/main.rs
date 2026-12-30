@@ -8,6 +8,7 @@ mod files;
 mod flyouts;
 mod host;
 mod hotkeys;
+mod keyboard;
 mod menu;
 mod search;
 mod session;
@@ -36,7 +37,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(|s| s.to_lowercase()).as_deref() {
         Some("--shell") => std::process::exit(run_shell()),
-        Some("--files") => std::process::exit(files::main(args.get(1).cloned())),
+        Some("--files") => std::process::exit(files::main(&args[1..])),
         _ => {
             if util::is_oobe() {
                 log("OOBE / setup in progress: starting Explorer instead");
@@ -138,6 +139,7 @@ fn run_shell() -> i32 {
                 0x45 => on_hotkey(hotkeys::Hotkey::Files),
                 0x53 if util::shift_down() => on_hotkey(hotkeys::Hotkey::Snip),
                 0x53 | 0x51 => on_hotkey(hotkeys::Hotkey::Search),
+                0x20 => on_hotkey(hotkeys::Hotkey::Layout),
                 0x2C => on_hotkey(hotkeys::Hotkey::Snip),
                 _ => {}
             },
@@ -169,6 +171,7 @@ fn run_shell() -> i32 {
             taskbar::check_options(s);
             taskbar::update_status(s);
         });
+        desktop::keep_at_bottom();
         if hosting {
             keep_explorer_hidden();
         }
@@ -219,6 +222,7 @@ fn on_host_event(e: host::HostEvent) {
     use host::HostEvent as E;
     match e {
         E::Shell(code, h) => {
+            const HSHELL_WINDOWCREATED: u32 = 1;
             const HSHELL_WINDOWACTIVATED: u32 = 4;
             const HSHELL_RUDEAPPACTIVATED: u32 = 0x8004;
             const HSHELL_FLASH: u32 = 0x8006;
@@ -243,6 +247,9 @@ fn on_host_event(e: host::HostEvent) {
                 }
                 _ => taskbar::refresh_tasks(s),
             });
+            if code == HSHELL_WINDOWCREATED {
+                desktop::keep_at_bottom();
+            }
         }
         E::Foreground(h) => {
             state::with(|s| {
@@ -276,6 +283,13 @@ fn on_host_event(e: host::HostEvent) {
     }
 }
 
+pub fn switch_layout() {
+    keyboard::next();
+    slint::Timer::single_shot(Duration::from_millis(120), || {
+        state::with(taskbar::update_status);
+    });
+}
+
 fn on_hotkey(k: hotkeys::Hotkey) {
     use hotkeys::Hotkey as H;
     log(&format!("hotkey {k:?}"));
@@ -284,6 +298,7 @@ fn on_hotkey(k: hotkeys::Hotkey) {
     }
     match k {
         H::Start => start::toggle(start::Page::Apps),
+        H::Layout => switch_layout(),
         H::Search => start::toggle(start::Page::Search),
         H::Files => util::open_files(None),
         H::Run => host::run_dialog(),

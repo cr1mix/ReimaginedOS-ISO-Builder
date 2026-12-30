@@ -15,6 +15,11 @@ param(
     [string]$Options = '',
     [string]$Wallpaper = '',
     [string]$UserName = 'reimaginedos',
+    [string]$TimeZone = '',
+    [string]$InputLocale = '',
+    [string]$UserLocale = '',
+    [switch]$PcDrivers,
+    [string]$DriverFolder = '',
     [ValidateSet('Esd', 'Wim', 'Both')]
     [string]$InstallFormat = 'Esd',
     [switch]$TestVm,
@@ -61,17 +66,30 @@ if ($Wallpaper) {
 }
 if ($UserName -notmatch '^[A-Za-z0-9]([A-Za-z0-9 _-]{0,18}[A-Za-z0-9])?$') { throw 'The user name can only have 1 to 20 letters, numbers, spaces, - and _' }
 function Has([string]$option) { $Picked -contains $option }
+function Get-SetupLocale([string]$name) {
+    if (-not $name) { return 'en-US' }
+    try { $c = [Globalization.CultureInfo]::GetCultureInfo($name) } catch { return 'en-US' }
+    if ($c.IsNeutralCulture -or $c.LCID -gt 0xffff -or -not ($c.LCID -band 0x3ff) -or [Globalization.CultureInfo]::GetCultureInfo($c.LCID).Name -ne $c.Name) { return 'en-US' }
+    return $c.Name
+}
+if ($TimeZone -and -not ([TimeZoneInfo]::GetSystemTimeZones() | Where-Object Id -eq $TimeZone)) { throw "Unknown time zone: $TimeZone" }
+if ($InputLocale -and $InputLocale -notmatch '^[0-9a-fA-F]{4}:[0-9a-fA-F]{8}(;[0-9a-fA-F]{4}:[0-9a-fA-F]{8})*$') { throw "Unknown keyboard layout: $InputLocale" }
+$InputLocale = @($InputLocale -split ';' | Where-Object { $_ -and ([Convert]::ToInt32($_.Substring(0, 4), 16) -band 0x3ff) }) -join ';'
+if ($UserLocale -and $UserLocale -notmatch '^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$') { throw "Unknown region format: $UserLocale" }
+$SetupLocale = Get-SetupLocale $UserLocale
+if ($DriverFolder -match '^[A-Za-z]:$') { $DriverFolder += '\' }
+if ($DriverFolder -and -not (Test-Path -LiteralPath $DriverFolder -PathType Container)) { throw "The driver folder isn't there any more: $DriverFolder" }
 $NoDefender = $Extreme -or (Has 'no-defender')
 $NoUpdates = $Extreme -or (Has 'no-updates')
 $Late = $NoDefender -or $NoUpdates
 if ($Bare -and -not $PSBoundParameters.ContainsKey('UserName')) { $UserName = 'User' }
 $wk = "$ws\$($Edition.ToLower())"
-$VersionText = "0.2V $(if ($Custom) { $Label } else { $Edition })"
+$VersionText = "0.3V $(if ($Custom) { $Label } else { $Edition })"
 $P = @{
     Iso = ''; Install = ''; Pb = "$pl\playbook"; Work = $wk; Wim = "$wk\wim"; Mount = "$ws\mount\install"; MountBoot = "$ws\mount\boot"; MountRe = "$ws\mount\winre"
     Media = "$wk\media"; Out = $OutDir; Logs = "$ws\logs"; Brand = "$wk\branding"; BrandSrc = "$pl\branding\$($Kind.ToLower())"; Tpl = "$PSScriptRoot\templates"
     Wimlib = "$pl\wimlib\wimlib-imagex.exe"; Splash = "$pl\splash"; OpenShell = "$pl\openshell\OpenShellSetup_4_4_196.exe"
-    Toolbox = "$pl\toolbox"; SetupApp = "$pl\setup"; ShellApp = "$pl\shell"; RustApps = "$pl\apps"
+    Toolbox = "$pl\toolbox"; PostInstall = "$pl\postinstall"; SetupApp = "$pl\setup"; ShellApp = "$pl\shell"; RustApps = "$pl\apps"
     CancelFlag = "$ws\cancel.flag"
 }
 . "$PSScriptRoot\lib\Playbook.ps1"
@@ -352,11 +370,11 @@ if ($Custom) {
 
 $DefenderPaths = @('Program Files\Windows Defender', 'Program Files (x86)\Windows Defender', 'Program Files\Windows Defender Advanced Threat Protection',
     'ProgramData\Microsoft\Windows Defender', 'ProgramData\Microsoft\Windows Defender Advanced Threat Protection', 'ProgramData\Microsoft\Windows Security Health',
-    'Windows\System32\drivers\wd', 'Windows\System32\SecurityHealthService.exe', 'Windows\System32\SecurityHealthSystray.exe',
+    'Windows\System32\drivers\wd\WdFilter.sys', 'Windows\System32\drivers\wd\WdNisDrv.sys', 'Windows\System32\drivers\wd\WdDevFlt.sys', 'Windows\System32\SecurityHealthService.exe', 'Windows\System32\SecurityHealthSystray.exe',
     'Windows\System32\Tasks\Microsoft\Windows\Windows Defender', 'Windows\System32\Tasks\Microsoft\Windows\ExploitGuard',
     'Windows\System32\SecureBootUpdates\BucketConfidenceData.cab')
 $DefenderServicesDelete = @('WinDefend', 'WdNisSvc', 'Sense', 'MDCoreSvc', 'webthreatdefsvc', 'webthreatdefusersvc', 'SecurityHealthService', 'wtd')
-$DefenderDriversOffline = @('WdBoot', 'WdFilter', 'WdNisDrv')
+$DefenderDriversOffline = @('WdFilter', 'WdNisDrv')
 $DefenderServicesOff = @('MsSecCore', 'MsSecFlt', 'MsSecWfp', 'wscsvc', 'SgrmBroker', 'SgrmAgent')
 $ExtremeTaskFolders = @('\Microsoft\Windows\Windows Defender', '\Microsoft\Windows\ExploitGuard', '\Microsoft\Windows\Windows Defender Advanced Threat Protection')
 $ExtremeLateTaskFolders = @('\Microsoft\Windows\UpdateOrchestrator', '\Microsoft\Windows\WindowsUpdate', '\Microsoft\Windows\WaaSMedic', '\Microsoft\Windows\UpdateAssistant')
@@ -374,7 +392,14 @@ $ExtremeWuOps = @(
     @('add', 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU', 'NoAutoUpdate', 'REG_DWORD', '1'),
     @('add', 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', 'DisableOSUpgrade', 'REG_DWORD', '1'),
     @('add', 'HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate', 'ExcludeWUDriversInQualityUpdate', 'REG_DWORD', '1'))
+$DesktopOnlyPower = @('CsEnabled', 'PlatformAoAcOverride')
 $ExtremeFirstboot = @'
+$portable = [bool](Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue) -or @((Get-CimInstance Win32_SystemEnclosure -ErrorAction SilentlyContinue).ChassisTypes | Where-Object { $_ -in 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 }).Count -gt 0
+if ($portable) { L 'extreme: laptop, sleep left the way Windows sets it' }
+else {
+    foreach ($v in 'CsEnabled', 'PlatformAoAcOverride') { New-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' -Name $v -Value 0 -PropertyType DWord -Force | Out-Null }
+    L 'extreme: desktop PC, Modern Standby off'
+}
 powercfg /hibernate off | Out-Null
 L 'extreme: hibernation off'
 reagentc.exe /disable | Out-Null
@@ -754,7 +779,8 @@ echo     5  Printing on                 6  Printing off
 echo     7  File sharing on             8  File sharing off
 echo        (SMB shares, network discovery)
 echo.
-echo     9  Control Panel               0  Exit
+echo     9  Control Panel               P  Post Install (drivers, activation)
+echo     0  Exit
 echo.
 set "c="
 set /p "c=  Your choice: "
@@ -767,6 +793,7 @@ if "%c%"=="6" call :svc off Spooler PrintNotify
 if "%c%"=="7" call :svc on LanmanWorkstation:2 LanmanServer:2 lmhosts:3 fdPHost:3 FDResPub:3 SSDPSRV:3 upnphost:3
 if "%c%"=="8" call :svc off LanmanServer fdPHost FDResPub SSDPSRV upnphost lmhosts LanmanWorkstation
 if "%c%"=="9" start "" control.exe
+if /i "%c%"=="p" start "" "%~dp0Post Install.cmd"
 if "%c%"=="0" exit /b 0
 goto menu
 
@@ -802,11 +829,17 @@ echo   Done. Some changes need a restart to take full effect.
 timeout /t 3 >nul
 exit /b 0
 '@
+$BarePostCmd = @'
+@echo off
+fltmc >nul 2>&1 || (powershell.exe -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs" & exit /b)
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0PostInstall\Post Install.ps1"
+'@
 function Invoke-BareTools([string]$M) {
     $dir = 'Windows\ReimaginedOS\Tools'
     New-Item -ItemType Directory -Force (Join-Path $M $dir) | Out-Null
     Set-Content -LiteralPath (Join-Path $M "$dir\Get a browser.cmd") -Value ($BareBrowserCmd -replace "`r?`n", "`r`n") -Encoding ascii -NoNewline
     Set-Content -LiteralPath (Join-Path $M "$dir\ReimaginedOS Tools.cmd") -Value ($BareToolsCmd -replace "`r?`n", "`r`n") -Encoding ascii -NoNewline
+    Set-Content -LiteralPath (Join-Path $M "$dir\Post Install.cmd") -Value ($BarePostCmd -replace "`r?`n", "`r`n") -Encoding ascii -NoNewline
     $wsh = New-Object -ComObject WScript.Shell
     foreach ($t in @(@('Get a browser', 'Download and install Firefox, Brave or Chrome', 'shell32.dll,13'), @('ReimaginedOS Tools', 'Bluetooth, printing, file sharing, cleanup', 'shell32.dll,21'))) {
         foreach ($rel in "ProgramData\Microsoft\Windows\Start Menu\Programs\ReimaginedOS\$($t[0]).lnk", "Users\Public\Desktop\$($t[0]).lnk") {
@@ -814,6 +847,12 @@ function Invoke-BareTools([string]$M) {
             $s = $wsh.CreateShortcut($lnk); $s.TargetPath = "C:\Windows\ReimaginedOS\Tools\$($t[0]).cmd"; $s.WorkingDirectory = 'C:\Windows\ReimaginedOS\Tools'
             $s.Description = $t[1]; $s.IconLocation = "%SystemRoot%\System32\$($t[2])"; $s.Save()
         }
+    }
+    Copy-ToImage $P.PostInstall "$dir\PostInstall"
+    Copy-ToImage "$($P.Toolbox)\common\Assets\postinstall.ico" "$dir\PostInstall\postinstall.ico"
+    foreach ($rel in 'ProgramData\Microsoft\Windows\Start Menu\Programs\ReimaginedOS\Post Install.lnk', 'Users\Public\Desktop\Post Install.lnk') {
+        $s = $wsh.CreateShortcut((Join-Path $M $rel)); $s.TargetPath = 'C:\Windows\ReimaginedOS\Tools\Post Install.cmd'; $s.WorkingDirectory = 'C:\Windows\ReimaginedOS\Tools'
+        $s.IconLocation = 'C:\Windows\ReimaginedOS\Tools\PostInstall\postinstall.ico,0'; $s.Description = 'What to do after installing ReimaginedOS'; $s.Save()
     }
     $np = Join-Path $M 'ProgramData\Microsoft\Windows\Start Menu\Programs\Notepad.lnk'
     if ((Test-Path (Join-Path $M 'Windows\System32\notepad.exe')) -and -not (Get-ChildItem (Join-Path $M 'ProgramData\Microsoft\Windows\Start Menu\Programs') -Recurse -Filter 'Notepad.lnk' -ErrorAction SilentlyContinue)) {
@@ -825,7 +864,44 @@ function Invoke-BareTools([string]$M) {
     $nx = "$($P.Splash)\rosnotice.exe"
     if (-not (Test-Path $nx)) { throw "rosnotice.exe missing" }
     Copy-ToImage $nx 'Windows\ReimaginedOS\Helpers\rosnotice.exe'
-    Note 'Baremetal: Windows\ReimaginedOS\Tools (Get a browser, ReimaginedOS Tools) with Desktop + Start shortcuts; classic Notepad and Photo Viewer as defaults'
+    Note 'Baremetal: Windows\ReimaginedOS\Tools (Post Install, Get a browser, ReimaginedOS Tools) with Desktop + Start shortcuts; classic Notepad and Photo Viewer as defaults'
+}
+
+$DriverKinds = @('NET', 'BLUETOOTH', 'SCSIADAPTER', 'HDC', 'SYSTEM', 'HIDCLASS', 'USB', 'KEYBOARD', 'MOUSE')
+function Test-StorageInf([string]$inf) { [bool](Select-String -LiteralPath $inf -Pattern '^\s*Class\s*=\s*"?(SCSIAdapter|HDC)"?\s*(;.*)?$' -Quiet) }
+function Export-PcDrivers([string]$to) {
+    $mine = Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.InfName -match '^oem\d+\.inf$' -and $_.DeviceClass -in $DriverKinds -and $_.DeviceID -notmatch '^(ROOT|SWD|SW)\\' }
+    foreach ($g in $mine | Group-Object InfName) {
+        $dir = "$to\$($g.Name -replace '\.inf$')"
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        & "$sys\pnputil.exe" /export-driver $g.Name $dir | Out-Null
+        if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $dir -Recurse -Force; Note "driver not copied: $($g.Group[0].DeviceName)"; continue }
+        Note "driver from this PC: $($g.Group[0].DeviceName) ($($g.Group[0].DriverProviderName) $($g.Group[0].DriverVersion))"
+    }
+}
+function Add-DriverFolder([string]$mountDir, [string]$folder, [string]$label) {
+    if (-not (Get-ChildItem -LiteralPath $folder -Recurse -Filter '*.inf' -File -ErrorAction SilentlyContinue | Select-Object -First 1)) { Note "$($label): no drivers found"; return }
+    try { Dism @("/Image:$mountDir", '/Add-Driver', "/Driver:$folder", '/Recurse') | Out-Host; Note "$($label): drivers added" }
+    catch { Test-Cancel; Note "$($label): Windows refused some of the drivers, the others are in" }
+}
+function Add-Drivers([string]$M) {
+    Step 'Drivers'
+    $own = "$($P.Work)\drivers"
+    if (Test-Path -LiteralPath $own) { Remove-Item -LiteralPath $own -Recurse -Force }
+    if ($PcDrivers) {
+        New-Item -ItemType Directory -Force $own | Out-Null
+        Export-PcDrivers $own
+        Add-DriverFolder $M $own 'drivers from this PC'
+    }
+    if ($DriverFolder) { Add-DriverFolder $M $DriverFolder "drivers from $DriverFolder" }
+}
+function Add-SetupDrivers([string]$mountDir) {
+    $from = @(@(if ($PcDrivers) { "$($P.Work)\drivers" }; if ($DriverFolder) { $DriverFolder }) | Where-Object { Test-Path -LiteralPath $_ })
+    if (-not $from) { return }
+    foreach ($inf in Get-ChildItem -LiteralPath $from -Recurse -Filter '*.inf' -File -ErrorAction SilentlyContinue | Where-Object { Test-StorageInf $_.FullName }) {
+        try { Dism @("/Image:$mountDir", '/Add-Driver', "/Driver:$($inf.FullName)") | Out-Null; Note "boot.wim: drive driver added for Setup: $($inf.Name)" }
+        catch { Test-Cancel; Note "boot.wim: driver refused: $($inf.Name)" }
+    }
 }
 
 function Invoke-Service {
@@ -865,6 +941,10 @@ function Invoke-Service {
             try { Dism @("/Image:$M", '/Remove-Capability', "/CapabilityName:$c") @(0, 3010, 50, 87) | Out-Null; Note "capability removed: $c" }
             catch { Note "capability kept (cannot be removed in this build): $c - $($_.Exception.Message -replace '^.*failed \((-?\d+)\).*$', 'dism $1')" }
         }
+    }
+    if ($Extreme -and (Test-Path "$M\Windows\System32\OOBEFodSetup.exe")) {
+        try { Dism @("/Image:$M", '/Remove-Capability', '/CapabilityName:WMIC~~~~') | Out-Null; Note 'capability removed: WMIC~~~~' }
+        catch { Note "capability kept: WMIC~~~~ - $($_.Exception.Message -replace '^.*failed \((-?\d+)\).*$', 'dism $1')" }
     }
     $feats = (& dism.exe /English /Image:$M /Get-Features /Format:Table) | Where-Object { $_ -match '\|\s*(Enabled|Disabled)\s*$' } | ForEach-Object { ($_ -split '\|')[0].Trim() }
     $gone = @()
@@ -957,6 +1037,23 @@ function Invoke-Service {
         $s.WorkingDirectory = 'C:\Program Files\ReimaginedOS ToolBox'; $s.IconLocation = 'C:\Program Files\ReimaginedOS ToolBox\reimaginedos_toolbox.exe,0'
         $s.Description = 'ReimaginedOS ToolBox'; $s.Save()
     }
+    foreach ($rel in 'ProgramData\Microsoft\Windows\Start Menu\Programs\ReimaginedOS\Post Install.lnk', 'Users\Public\Desktop\Post Install.lnk') {
+        $s = $wsh.CreateShortcut((Join-Path $M $rel)); $s.TargetPath = 'C:\Program Files\ReimaginedOS ToolBox\reimaginedos_toolbox.exe'; $s.Arguments = '--page postinstall'
+        $s.WorkingDirectory = 'C:\Program Files\ReimaginedOS ToolBox'; $s.IconLocation = 'C:\Program Files\ReimaginedOS ToolBox\Assets\postinstall.ico,0'
+        $s.Description = 'What to do after installing ReimaginedOS'; $s.Save()
+    }
+    Note 'Post Install: ToolBox page with Desktop and Start shortcuts'
+    if (-not $Extreme) {
+        $tmp = "$($P.Work)\apps"
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Recurse -Force }
+        New-Item -ItemType Directory -Force $tmp | Out-Null
+        foreach ($a in 'notepad', 'taskmgr', 'viewer', 'calc', 'snip') { Copy-Item -LiteralPath "$($P.RustApps)\reimaginedos_$a.exe" $tmp }
+        Copy-Item -LiteralPath "$($P.Toolbox)\common\LICENSE.txt" $tmp
+        Copy-Item -LiteralPath "$(Split-Path $pl)\licenses\rust-libraries.txt" "$tmp\THIRD-PARTY-LICENSES.txt"
+        Compress-Archive -Path "$tmp\*" -DestinationPath "$tmp\apps.zip"
+        Copy-ToImage "$tmp\apps.zip" 'Program Files\ReimaginedOS ToolBox\Apps\apps.zip'
+        Note 'ReimaginedOS apps: optional, in the ToolBox (Apps section)'
+    }
     }
     if (-not $Bare) {
     if (-not (Test-Path "$($P.SetupApp)\reimaginedos_setup.exe")) { throw "ReimaginedOS Setup build missing in $($P.SetupApp)" }
@@ -992,8 +1089,8 @@ function Invoke-Service {
     New-Item -ItemType Directory -Force "$rosData\PowerPlans", "$rosData\Scripts" | Out-Null
     Copy-Item "$($P.Pb)\Executables\power-apply.ps1" $rosData -Force
     Copy-Item "$($P.Pb)\Executables\PowerPlans\*.pow" "$rosData\PowerPlans" -Force
-    foreach ($s in 'restore-tuning.ps1', 'performance-apply.ps1', 'restore-kernel-protection.ps1', 'shader-cache-clean.ps1') {
-        Copy-Item "$($P.Pb)\Executables\Scripts\$s" "$rosData\Scripts" -Force -ErrorAction SilentlyContinue
+    foreach ($s in 'restore-tuning.ps1', 'performance-apply.ps1', 'restore-kernel-protection.ps1', 'shader-cache-clean.ps1', 'ros-cpu.ps1', 'repair-power-plan.ps1') {
+        Copy-Item "$($P.Pb)\Executables\Scripts\$s" "$rosData\Scripts" -Force
     }
     $sel | Set-Content "$rosData\options.txt" -Encoding ascii
     $taskLines = @($plan.Tasks | Where-Object Op -eq 'disable' | ForEach-Object { "    '" + $_.Path.Replace("'", "''") + "'" }) + @(
@@ -1012,24 +1109,27 @@ function Invoke-Service {
         Set-Content "$M\Windows\Setup\Scripts\SetupComplete.cmd" -Encoding ascii
     Note "first boot (SetupComplete): $($taskLines.Count) scheduled tasks, $($netsh.Count) netsh commands, bcdedit/fsutil/power plan"
 
+    if ($PcDrivers -or $DriverFolder) { Add-Drivers $M }
     Invoke-OfflineRegistry $M $plan $rosData
 
     Step 'Reserved storage and component cleanup'
     Dism @("/Image:$M", '/Set-ReservedStorageState', '/State:Disabled') @(0, 3010, 50, 87) | Out-Null
-    $rows = (& dism.exe /English /Image:$M /Get-Packages /Format:Table) | Where-Object { $_ -match '^\S+~\S*~\S+~\S*~\S+\s*\|\s*(Installed|Staged)' } |
-        ForEach-Object { $c = $_ -split '\|'; $id = $c[0].Trim(); $parts = $id -split '~'
-            [pscustomobject]@{ Id = $id; Key = ($parts[0..3] -join '~'); Ver = [version]$parts[4]; State = $c[1].Trim() } }
-    $staleCount = 0; $kept = @()
-    foreach ($g in ($rows | Group-Object Key)) {
-        $inst = $g.Group | Where-Object State -eq 'Installed' | Sort-Object Ver -Descending | Select-Object -First 1
-        if (-not $inst) { continue }
-        foreach ($old in ($g.Group | Where-Object { $_.State -eq 'Staged' -and $_.Ver -lt $inst.Ver })) {
-            if (($KeepStaged + $(if ($Bare) { @('*Notepad*') })) | Where-Object { $old.Id -like $_ }) { $kept += $old.Id; continue }
-            try { Dism @("/Image:$M", '/Remove-Package', "/PackageName:$($old.Id)") @(0, 3010, 50, 87) | Out-Null; $staleCount++ }
-            catch { $kept += $old.Id }
+    if ($Extreme) {
+        $rows = (& dism.exe /English /Image:$M /Get-Packages /Format:Table) | Where-Object { $_ -match '^\S+~\S*~\S+~\S*~\S+\s*\|\s*(Installed|Staged)' } |
+            ForEach-Object { $c = $_ -split '\|'; $id = $c[0].Trim(); $parts = $id -split '~'
+                [pscustomobject]@{ Id = $id; Key = ($parts[0..3] -join '~'); Ver = [version]$parts[4]; State = $c[1].Trim() } }
+        $staleCount = 0; $kept = @()
+        foreach ($g in ($rows | Group-Object Key)) {
+            $inst = $g.Group | Where-Object State -eq 'Installed' | Sort-Object Ver -Descending | Select-Object -First 1
+            if (-not $inst) { continue }
+            foreach ($old in ($g.Group | Where-Object { $_.State -eq 'Staged' -and $_.Ver -lt $inst.Ver })) {
+                if (($KeepStaged + $(if ($Bare) { @('*Notepad*') })) | Where-Object { $old.Id -like $_ }) { $kept += $old.Id; continue }
+                try { Dism @("/Image:$M", '/Remove-Package', "/PackageName:$($old.Id)") @(0, 3010, 50, 87) | Out-Null; $staleCount++ }
+                catch { $kept += $old.Id }
+            }
         }
-    }
-    Note "superseded Staged packages removed: $staleCount$(if ($kept) { '; kept: ' + ($kept -join ', ') })"
+        Note "superseded Staged packages removed: $staleCount$(if ($kept) { '; kept: ' + ($kept -join ', ') })"
+    } else { Note 'older Staged packages stay: Windows updates build on them' }
     Dism @("/Image:$M", '/Cleanup-Image', '/StartComponentCleanup', '/ResetBase')
     Note 'component store: StartComponentCleanup /ResetBase (installed updates can no longer be uninstalled)'
     $freed = 0
@@ -1043,17 +1143,19 @@ function Invoke-Service {
     }
     Note ("cleanup: WinSxS\Backup, servicing temp and logs emptied ({0:N0} MB)" -f ($freed / 1MB))
     $netfxDirs = @()
-    if ($Extreme -and -not $Bare) {
-        Step 'Extreme: enable .NET Framework 3.5'
-        $nfx = "$($P.Iso)\sources\sxs"
-        if (-not (Test-Path "$nfx\microsoft-windows-netfx3-ondemand-package*.cab")) { throw "ABORT: NetFx3 payload missing in $nfx" }
+    $nfx = "$($P.Iso)\sources\sxs"
+    $hasNfx = Test-Path "$nfx\microsoft-windows-netfx3-ondemand-package*.cab"
+    if ($Extreme -and -not $Bare -and -not $hasNfx) { throw "ABORT: NetFx3 payload missing in $nfx" }
+    if (-not $Bare -and -not $hasNfx) { Note '.NET Framework 3.5 stays off: this Windows file has no sources\sxs package for it' }
+    if (-not $Bare -and $hasNfx) {
+        Step 'Enable .NET Framework 3.5'
         $had = @{}; foreach ($d in (Get-ChildItem -LiteralPath "$M\Windows\WinSxS" -Force)) { $had[$d.Name] = 1 }
         Dism @("/Image:$M", '/Enable-Feature', '/FeatureName:NetFx3', '/All', '/LimitAccess', "/Source:$nfx") @(0, 3010) | Out-Null
         $netfxDirs = @(Get-ChildItem -LiteralPath "$M\Windows\WinSxS" -Force | Where-Object { -not $had[$_.Name] } | ForEach-Object Name)
         foreach ($f in 'Framework\v2.0.50727\mscorwks.dll', 'Framework64\v2.0.50727\mscorwks.dll', 'Framework64\v3.5\csc.exe') {
             if (-not (Test-Path "$M\Windows\Microsoft.NET\$f")) { throw "ABORT: NetFx3 enabled but $f is missing" }
         }
-        Note "Extreme: .NET Framework 3.5 enabled offline from sources\sxs ($($netfxDirs.Count) new WinSxS entries, kept by the strip)"
+        Note ".NET Framework 3.5 enabled offline from sources\sxs ($($netfxDirs.Count) new WinSxS entries$(if ($Extreme) { ', kept by the strip' }))"
     }
     if ($Extreme) { Invoke-StripWinSxS $M $netfxDirs }
     if ($Extreme -and -not $Bare -and -not (Test-Path (Join-Path $M 'Windows\System32\notepad.exe'))) {
@@ -1089,6 +1191,7 @@ function Split-ExtremePlan($full, $safe, $base) {
         foreach ($o in $l) {
             if ($have[(& $key $o)]) { continue }
             if ($o.Path -like 'HKLM\OFFLINE_DEFAULT\*') { $userExtra.Add($o); continue }
+            if ($o.Path -like '*\Control\Power' -and $o.Name -in $DesktopOnlyPower) { continue }
             $live = $o.Path -replace '^HKLM\\OFFLINE_SOFTWARE\\', 'HKLM\SOFTWARE\' -replace '^HKLM\\OFFLINE_SYSTEM\\ControlSet001\\', 'HKLM\SYSTEM\CurrentControlSet\'
             if ($live -like 'HKLM\OFFLINE_*') { throw "ABORT: unmapped hive in deferred op: $($o.Path)" }
             $op = switch ("$($o.Kind)|$($o.Op)") { 'regval|add' { 'add' } 'regval|delete' { 'delval' } 'regkey|add' { 'addkey' } 'regkey|delete' { 'delkey' } default { $null } }
@@ -1363,6 +1466,15 @@ function Invoke-OfflineRegistry([string]$M, $plan, [string]$rosData) {
             Note "per-user Software\Classes: $($userClasses.Count) values via Active Setup (ProgramData\ReimaginedOS\Scripts\user-classes.reg)"
         }
 
+        if ($UserLocale -and $UserLocale -ne $SetupLocale) {
+            $as = 'HKLM\OFFLINE_SOFTWARE\Microsoft\Active Setup\Installed Components\ReimaginedOS-Region'
+            $run = "powershell.exe -NoProfile -WindowStyle Hidden -Command `"Set-Culture '$UserLocale'; Set-WinHomeLocation ([Globalization.RegionInfo]'$UserLocale').GeoId`""
+            foreach ($v in @(@('(Default)', 'REG_SZ', 'ReimaginedOS region'), @('StubPath', 'REG_SZ', $run), @('Version', 'REG_SZ', '1,0,0,0'), @('IsInstalled', 'REG_DWORD', '1'))) {
+                $all.Add([pscustomobject]@{ Kind = 'regval'; Op = 'add'; Path = $as; Name = $v[0]; Type = $v[1]; Data = $v[2]; Source = 'region format from this PC' })
+            }
+            Note "region format $($UserLocale): Windows Setup gets $SetupLocale, every account switches at its first sign-in"
+        }
+
         $failLog = New-Object System.Collections.Generic.List[string]
         foreach ($op in $all) {
             try { $r = Invoke-OfflineRegOp $op; if ($r -eq 'ok') { $stats.ok++ } elseif ($r -eq 'absent') { $stats.absent++ } else { $stats.fail++; $failLog.Add("$r  $($op.Path)\$($op.Name)  [$($op.Source)]") } }
@@ -1435,6 +1547,8 @@ function Invoke-ExtremeRegistry([string]$M, [string]$svcRoot, [hashtable]$before
     Set-OfflineValue "$cls\ReimaginedOS.Image\shell\open\command" '(Default)' 'REG_EXPAND_SZ' $cmd
     Set-OfflineValue "$cls\Applications\reimaginedos_viewer.exe" 'FriendlyAppName' 'REG_SZ' 'Image Viewer'
     Set-OfflineValue "$cls\Applications\reimaginedos_viewer.exe\shell\open\command" '(Default)' 'REG_EXPAND_SZ' $cmd
+    foreach ($t in 'txtfile', 'inifile', 'inffile') { Set-OfflineValue "$cls\$t\shell\open\command" '(Default)' 'REG_EXPAND_SZ' '"%SystemRoot%\ReimaginedOS\Apps\reimaginedos_notepad.exe" "%1"' }
+    Set-OfflineValue "$S\Policies\Microsoft\Windows\Explorer" 'NoNewAppAlert' 'REG_DWORD' '1'
     $capKey = "$S\ReimaginedOS\ImageViewer\Capabilities"
     Set-OfflineValue $capKey 'ApplicationName' 'REG_SZ' 'Image Viewer'
     Set-OfflineValue $capKey 'ApplicationDescription' 'REG_SZ' 'ReimaginedOS Image Viewer'
@@ -1544,6 +1658,7 @@ function Invoke-Boot {
                 Set-Content "$($P.MountBoot)\Windows\System32\winpeshl.ini" -Encoding ascii
             Note "boot.wim: ReimaginedOS splash ($Label, made by cr1mix) before Setup"
         } else { Note 'boot.wim: splash skipped' }
+        if ($PcDrivers -or $DriverFolder) { Add-SetupDrivers $P.MountBoot }
         Remove-PePackages $P.MountBoot $(if ($Bare) { $PeTrimBare } else { $PeTrimCommon }) 'boot.wim'
         try { Dism @("/Image:$($P.MountBoot)", '/Cleanup-Image', '/StartComponentCleanup', '/ResetBase') | Out-Null }
         catch { Note 'boot.wim: component cleanup not applicable' }
@@ -1633,6 +1748,8 @@ function Invoke-Media([string]$format = 'Esd') {
     }
     $disk = $disk.Replace('{{COMPACT}}', $(if ($Extreme) { '<Compact>true</Compact>' } else { '' }))
     $xml = $xml.Replace('{{DISK_CONFIG}}', $disk).Replace('{{USERNAME}}', $UserName).Replace('{{VERSION_TEXT}}', $VersionText)
+    $xml = $xml.Replace('{{INPUT}}', $(if ($InputLocale) { $InputLocale } else { 'en-US' })).Replace('{{REGION}}', $SetupLocale)
+    $xml = $xml.Replace('{{TIME_ZONE}}', $(if ($TimeZone) { "<TimeZone>$([Security.SecurityElement]::Escape($TimeZone))</TimeZone>" } else { '' }))
     $null = [xml]$xml
     if ($Custom) { $xml = $xml -replace '(?m)^\s*<(SupportHours|SupportURL)>.*?</\1>\r?\n', '' }
     Set-Content "$($P.Media)\autounattend.xml" $xml -Encoding UTF8
@@ -1641,7 +1758,7 @@ function Invoke-Media([string]$format = 'Esd') {
 
 function Invoke-Iso([string]$format = 'Esd') {
     Step 'ISO'
-    $ver = '0.2.0'
+    $ver = '0.3.0'
     $name = "ReimaginedOS-$ver-$Edition" + $(if ($format -eq 'Wim') { '-wim' }) + $(if ($TestVm) { '-vmtest' }) + '.iso'
     $efi = if ($TestVm) { 'efisys_noprompt.bin' } else { 'efisys.bin' }
     if ($OutName) { $name = $OutName }

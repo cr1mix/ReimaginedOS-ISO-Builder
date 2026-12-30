@@ -5,8 +5,9 @@
     <DockPanel>
         <TextBlock x:Name="Heading" DockPanel.Dock="Top" Style="{StaticResource Headline}" />
         <TextBlock x:Name="TimeNote" DockPanel.Dock="Top" Style="{StaticResource BodyText}" Margin="0,4,0,20" />
-        <StackPanel x:Name="Checks" DockPanel.Dock="Top" />
-        <TextBlock x:Name="Error" DockPanel.Dock="Top" Style="{StaticResource BodyText}" Foreground="{StaticResource Primary}" Margin="0,12,0,0" />
-        <Grid />
+        <TextBlock x:Name="Error" DockPanel.Dock="Bottom" Style="{StaticResource BodyText}" Foreground="{StaticResource Primary}" Margin="0,12,0,0" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,0,-16,0" Padding="0,0,10,0" Focusable="False">
+            <StackPanel x:Name="Checks" />
+        </ScrollViewer>
     </DockPanel>
 </local:Page>

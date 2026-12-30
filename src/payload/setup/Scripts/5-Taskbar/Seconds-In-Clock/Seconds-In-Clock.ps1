@@ -1,4 +1,4 @@
-param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
 $ErrorActionPreference = 'SilentlyContinue'
 if ($Mode -eq 'Status') {
     try { $v=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced' -ErrorAction Stop).ShowSecondsInSystemClock } catch { $v=$null }; 'DET|v_clock|' + $(if($v -eq 1){'on'}else{'off'})

@@ -252,3 +252,5 @@ actions:
     type: REG_DWORD
     operation: add
     errorAction: Ignore
+
+

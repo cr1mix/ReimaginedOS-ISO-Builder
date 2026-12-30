@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
     <Color x:Key="AccentColor">#E5484D</Color>
     <SolidColorBrush x:Key="Bg" Color="#0B0B0D" />
     <SolidColorBrush x:Key="Surface" Color="#141417" />

@@ -94,3 +94,6 @@ Services/SysMain=off
 Services/Telephone=off
 Services/Printing=off
 Services/Bluetooth=off
+# 1.0.5 (playbook 0.3.0)
+Gaming/Windowed-Games=on
+Services/Xbox=off

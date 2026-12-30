@@ -1,4 +1,4 @@
-param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
 $ErrorActionPreference = 'SilentlyContinue'
 if ($Mode -eq 'Status') {
     try { $v=(Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -ErrorAction Stop).EnableTransparency } catch { $v=1 }; 'DET|v_transp|' + $(if($v -eq 1){'on'}else{'off'})

@@ -48,3 +48,4 @@ actions:
     errorAction: Ignore
   - !writeStatus: {status: 'Setting Game DVR defaults (capture off unless the user enables it)'}
   - !writeStatus: {status: 'Enabling flip-model presentation upgrade for games (lower latency)'}
+

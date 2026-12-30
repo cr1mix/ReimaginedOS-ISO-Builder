@@ -101,14 +101,14 @@ export component ViewerWindow inherits Window {
         key-pressed(e) => {
             if (e.modifiers.alt) { return reject; }
             if (e.modifiers.control) {
-                if (e.text == "o") { root.open(); return accept; }
-                if (e.text == "c") { root.copy-image(); return accept; }
-                if (e.text == "r") { root.rotate(1); return accept; }
+                if (e.text.to-lowercase() == "o") { root.open(); return accept; }
+                if (e.text.to-lowercase() == "c") { root.copy-image(); return accept; }
+                if (e.text.to-lowercase() == "r") { root.rotate(1); return accept; }
                 if (e.text == "+" || e.text == "=") { root.zoom-at(1.25, root.cw / 2, root.ch / 2); return accept; }
                 if (e.text == "-") { root.zoom-at(0.8, root.cw / 2, root.ch / 2); return accept; }
                 if (e.text == "0") { root.fit-view(); return accept; }
                 if (e.text == "1") { root.actual-size(root.cw / 2, root.ch / 2); return accept; }
-                if (e.text == "w") { root.hide(); return accept; }
+                if (e.text.to-lowercase() == "w") { root.hide(); return accept; }
                 return reject;
             }
             if (e.text == Key.LeftArrow || e.text == Key.PageUp) { root.prev(); return accept; }
@@ -119,9 +119,8 @@ export component ViewerWindow inherits Window {
             if (e.text == "-") { root.zoom-at(0.8, root.cw / 2, root.ch / 2); return accept; }
             if (e.text == "0") { root.fit-view(); return accept; }
             if (e.text == "1") { root.actual-size(root.cw / 2, root.ch / 2); return accept; }
-            if (e.text == "r") { root.rotate(1); return accept; }
-            if (e.text == "R") { root.rotate(-1); return accept; }
-            if (e.text == "i") { root.info-open = !root.info-open; return accept; }
+            if (e.text.to-lowercase() == "r") { root.rotate(e.modifiers.shift ? -1 : 1); return accept; }
+            if (e.text.to-lowercase() == "i") { root.info-open = !root.info-open; return accept; }
             if (e.text == Key.Delete && root.has-image) { root.confirm-delete = true; return accept; }
             if (e.text == Key.F11) { root.full-screen = !root.full-screen; return accept; }
             if (e.text == Key.Escape) {

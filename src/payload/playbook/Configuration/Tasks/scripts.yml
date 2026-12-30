@@ -1,4 +1,4 @@
----
+﻿---
 title: Scripts
 description: 'PowerShell-based system scripts: hosts sanitize (0.0.0.0 blocks trip Defender - telemetry is blocked via policy+firewall instead), cleanup'
 privilege: TrustedInstaller

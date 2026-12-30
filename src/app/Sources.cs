@@ -36,7 +36,7 @@ namespace ReimaginedOS.IsoBuilder
             new WindowsSource
             {
                 Kind = SourceKind.MicrosoftPage, Title = "Windows 11 26H2, build 26300.9457", Tag = "Recommended", Build = "26300.9457",
-                Note = "The exact file I built and tested ReimaginedOS with.",
+                Note = "The exact file I tested Balanced with in this release.",
                 FileName = "Windows11_Client_x64_en-us_26300_9457.iso", Size = 9047330816,
                 Hash = "bd4307df32bc8af33b39ccecb1174aeb345386630f89a2b86c7a4e36b55ea650"
             },

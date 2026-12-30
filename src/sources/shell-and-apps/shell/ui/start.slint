@@ -135,10 +135,11 @@ export component StartWindow inherits Window {
     in property <int> bat: -1;
     in property <bool> charging;
     in property <string> status-tip;
+    in property <string> layout-name;
     in-out property <int> page;
     in-out property <string> query: field.text;
     in-out property <int> selected;
-    in-out property <length> all-scroll;
+    in-out property <length> results-y;
 
     callback query-changed(string);
     callback pin-clicked(int);
@@ -154,6 +155,7 @@ export component StartWindow inherits Window {
     callback closed();
     callback tray-clicked(int, int);
     callback status-clicked();
+    callback layout-clicked();
     callback clock-clicked();
 
     public function focus-search() {
@@ -162,6 +164,7 @@ export component StartWindow inherits Window {
     public function clear-search() {
         field.text = "";
         root.selected = 0;
+        root.results-y = 0px;
     }
 
     Rectangle { border-width: 1px; border-color: M3.outline-variant.with-alpha(0.7); border-radius: 12px; }
@@ -200,9 +203,11 @@ export component StartWindow inherits Window {
                             font-size: M3.body-large;
                             single-line: true;
                             selection-background-color: M3.primary.with-alpha(0.35);
-                            edited => { root.selected = 0; root.query-changed(self.text); }
+                            edited => { root.selected = 0; root.results-y = 0px; root.query-changed(self.text); }
                             key-pressed(e) => {
-                                if (e.text == Key.DownArrow) { root.selected = min(root.selected + 1, root.results.length - 1); return accept; }
+                                if (e.text == Key.DownArrow) { root.selected = max(0, min(root.selected + 1, root.results.length - 1)); return accept; }
+                                if (e.text == Key.PageDown) { root.selected = max(0, min(root.selected + 8, root.results.length - 1)); return accept; }
+                                if (e.text == Key.PageUp) { root.selected = max(root.selected - 8, 0); return accept; }
                                 if (e.text == Key.UpArrow) { root.selected = max(root.selected - 1, 0); return accept; }
                                 if (e.text == Key.Return && self.text != "") { root.result-activated(root.selected, e.modifiers.shift); return accept; }
                                 reject
@@ -226,11 +231,13 @@ export component StartWindow inherits Window {
 
             if field.text != "": Rectangle {
                 vertical-stretch: 1;
-                ScrollArea {
+                rsa := ScrollArea {
+                    touch: true;
                     width: parent.width;
                     height: parent.height;
+                    viewport-width: self.visible-width;
                     viewport-height: res.preferred-height;
-                    viewport-y: min(0px, max(-res.preferred-height + self.visible-height, -(root.selected * 52px) + self.visible-height / 2));
+                    viewport-y <=> root.results-y;
                     res := VerticalLayout {
                         width: parent.visible-width;
                         spacing: 2px;
@@ -243,6 +250,7 @@ export component StartWindow inherits Window {
                                 : r.kind == 5 ? Icons.calculate : r.title.character-count > 4 && r.subtitle == "Website" ? Icons.public
                                 : Icons.arrow-forward;
                             selected: i == root.selected;
+                            changed selected => { if (self.selected) { rsa.show-range(self.y, self.height); } }
                             clicked => { root.result-activated(i, false); }
                             right-clicked => { root.result-right-clicked(i); }
                         }
@@ -271,18 +279,25 @@ export component StartWindow inherits Window {
                         alta := TouchArea { clicked => { root.page = 1; } }
                     }
                 }
-                Rectangle {
+                pin-box := Rectangle {
                     vertical-stretch: 1;
                     property <int> cols: 6;
                     property <length> cw: self.width / cols;
-                    for p[i] in root.pins: Tile {
-                        app: p;
-                        x: mod(i, parent.cols) * parent.cw;
-                        y: floor(i / parent.cols) * 86px;
-                        width: parent.cw - 4px;
-                        height: 82px;
-                        clicked => { root.pin-clicked(i); }
-                        right-clicked => { root.pin-right-clicked(i); }
+                    ScrollArea {
+                        touch: true;
+                        width: parent.width;
+                        height: parent.height;
+                        viewport-width: self.visible-width;
+                        viewport-height: ceil(root.pins.length / pin-box.cols) * 86px;
+                        for p[i] in root.pins: Tile {
+                            app: p;
+                            x: mod(i, pin-box.cols) * pin-box.cw;
+                            y: floor(i / pin-box.cols) * 86px;
+                            width: pin-box.cw - 4px;
+                            height: 82px;
+                            clicked => { root.pin-clicked(i); }
+                            right-clicked => { root.pin-right-clicked(i); }
+                        }
                     }
                     if root.pins.length == 0: Text {
                         text: root.loading ? "Loading apps…" : "Right-click an app in All apps to pin it here.";
@@ -321,8 +336,10 @@ export component StartWindow inherits Window {
                 Rectangle {
                     vertical-stretch: 1;
                     ScrollArea {
+                        touch: true;
                         width: parent.width;
                         height: parent.height;
+                        viewport-width: self.visible-width;
                         viewport-height: list.preferred-height;
                         list := VerticalLayout {
                             width: parent.visible-width;
@@ -412,6 +429,15 @@ export component StartWindow inherits Window {
                                     if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) { root.tray-clicked(ti.id, 3); }
                                 }
                             }
+                        }
+                        if root.layout-name != "": Rectangle {
+                            width: 36px;
+                            border-radius: M3.shape-sm;
+                            accessible-role: button;
+                            accessible-label: "Keyboard layout " + root.layout-name;
+                            StateLayer { border-radius: parent.border-radius; hovered: lta.has-hover; pressed: lta.pressed; }
+                            Text { text: root.layout-name; color: M3.on-surface-variant; font-size: M3.label-large; horizontal-alignment: center; vertical-alignment: center; }
+                            lta := TouchArea { clicked => { root.layout-clicked(); } }
                         }
                         Rectangle {
                             width: sl.preferred-width + 20px;

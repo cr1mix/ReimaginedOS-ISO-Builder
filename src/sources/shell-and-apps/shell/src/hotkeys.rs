@@ -17,6 +17,7 @@ use crate::util::log;
 #[derive(Clone, Copy, Debug)]
 pub enum Hotkey {
     Start,
+    Layout,
     Files,
     Run,
     Desktop,
@@ -148,6 +149,7 @@ unsafe extern "system" fn proc(code: i32, wp: WPARAM, lp: LPARAM) -> LRESULT {
             OTHER_KEY.store(true, Ordering::Relaxed);
             let shift = GetAsyncKeyState(VK_SHIFT.0 as i32) < 0;
             let action = match vk {
+                0x20 => Some(Hotkey::Layout),
                 0x45 => Some(Hotkey::Files),
                 0x52 => Some(Hotkey::Run),
                 0x44 => Some(Hotkey::Desktop),

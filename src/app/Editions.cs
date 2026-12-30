@@ -21,19 +21,19 @@ namespace ReimaginedOS.IsoBuilder
             {
                 Name = "Balanced", Art = "/Assets/balanced.jpg",
                 Summary = "For almost everyone. Debloated and tuned, and it still updates and protects itself.",
-                IsoSize = "4.9 GB", Memory = "~1.5 GB", Processes = "~66", Updates = "Yes", Defender = "Yes"
+                IsoSize = "5.2 GB", Memory = "~1.5 GB", Processes = "~66", Updates = "Yes", Defender = "Yes"
             },
             new Edition
             {
                 Name = "Extreme", Art = "/Assets/extreme.jpg", Advanced = true,
                 Summary = "My own taskbar, Start menu and apps on a heavily stripped Windows.",
-                IsoSize = "2.6 GB", Memory = "~0.9 GB", Processes = "~49", Updates = "No", Defender = "No"
+                IsoSize = "2.9 GB", Memory = "~0.9 GB", Processes = "~49", Updates = "No", Defender = "No"
             },
             new Edition
             {
                 Name = "Baremetal", Art = "/Assets/baremetal.jpg", Advanced = true,
                 Summary = "The lightest. Built for old PCs, with only what has to run.",
-                IsoSize = "1.7 GB", Memory = "~0.9 GB", Processes = "~41", Updates = "No", Defender = "No"
+                IsoSize = "1.9 GB", Memory = "~0.9 GB", Processes = "~41", Updates = "No", Defender = "No"
             }
         };
 

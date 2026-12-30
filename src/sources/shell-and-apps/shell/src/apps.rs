@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+﻿use std::path::PathBuf;
 
 use ros_common::icons::{self, Buffer};
 use windows::core::{Interface, HSTRING};

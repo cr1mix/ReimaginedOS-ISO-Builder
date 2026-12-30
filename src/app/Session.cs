@@ -15,6 +15,7 @@ namespace ReimaginedOS.IsoBuilder
 
         public Edition Edition { get; set; }
         public CustomChoice Custom { get; }
+        public YourPc Pc { get; } = new YourPc();
         public string EngineBase => Edition.IsCustom ? Custom.Base : Edition.Name;
         public string Title => Edition.IsCustom ? "your custom ISO" : Edition.Name;
         public string IsoPath { get; set; }
@@ -25,7 +26,7 @@ namespace ReimaginedOS.IsoBuilder
         public long SpaceForBuild => FromUpdateSet ? UpdateSetSpace : NormalSpace;
         public string WorkFolder => Path.Combine(Folder, "work");
         public string IsoFolder => Path.Combine(Folder, "Windows ISO");
-        public string OutputIso => Path.Combine(Folder, $"ReimaginedOS-0.2.0-{Edition.Name}{Source.Suffix}.iso");
+        public string OutputIso => Path.Combine(Folder, $"ReimaginedOS-0.3.0-{Edition.Name}{Source.Suffix}.iso");
 
         public static string DataFolder { get; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ReimaginedOS ISO Builder");
         private static string SettingsFile => Path.Combine(DataFolder, "settings.txt");

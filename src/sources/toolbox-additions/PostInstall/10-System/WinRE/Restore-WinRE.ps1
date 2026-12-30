@@ -32,6 +32,7 @@ try {
     New-Item -ItemType Directory -Force $mount | Out-Null
     $wim = $src
     if ($src -like '*.esd') {
+
         $wim = Join-Path $work 'tmp.wim'
         Write-Output 'exporting the ESD to a temporary WIM...'
         dism /English /Export-Image /SourceImageFile:$src /SourceIndex:1 /DestinationImageFile:$wim /Compress:fast | Out-Null

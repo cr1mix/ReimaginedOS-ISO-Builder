@@ -3,7 +3,7 @@
 
   <p>
     <a href="https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases">
-      <img src="https://img.shields.io/badge/RELEASE-1.0.4-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.4">
+      <img src="https://img.shields.io/badge/RELEASE-1.0.5-E5484D?style=for-the-badge&logo=windows11&logoColor=white" alt="Release 1.0.5">
     </a>
     <img src="https://img.shields.io/badge/WINDOWS-11%20PRO-0d0d10?style=for-the-badge&logo=windows11&logoColor=white" alt="Windows 11 Pro">
     <img src="https://img.shields.io/badge/ARCH-AMD64-E5484D?style=for-the-badge" alt="Architecture">
@@ -58,13 +58,13 @@ The Windows you're using now isn't changed.
 |---|:---:|:---:|:---:|
 | | <img src="images/balanced.jpg" width="220" alt="Balanced"> | <img src="images/extreme.jpg" width="220" alt="Extreme"> | <img src="images/baremetal.jpg" width="220" alt="Baremetal"> |
 | **For** | Almost everyone | Experienced users | Old and weak PCs |
-| **ISO size** | 4.9 GB | 2.6 GB | 1.7 GB |
+| **ISO size** | 5.2 GB | 2.9 GB | 1.9 GB |
 | **Idle RAM** | ~1.5 GB | ~0.9 GB | ~0.9 GB |
 | **Idle processes** | ~66 | ~49 | ~41 |
 | **Windows Update** | Yes | No | No |
 | **Defender** | Yes | No | No |
 
-<sub>Measured on build 26300.9457 in a virtual machine with 4 GB of RAM.</sub>
+<sub>The ISO size of Balanced is from build 26300.9457, those of Extreme and Baremetal are from build 26300.10251. Idle figures are from build 26300.9457 in a virtual machine with 4 GB of RAM.</sub>
 
 > [!NOTE]
 > **Balanced is the best choice for most people.**
@@ -97,6 +97,22 @@ Pick an edition and a Windows version. The app does the rest: download, check, b
 
 ---
 
+## Your PC
+
+Before the build, the app can put a few things from this PC into the ISO. All of it is optional.
+
+- **Keyboard, region and time zone**, so Windows starts with yours
+- **Network and storage drivers**, so Wi-Fi works right away and Windows Setup finds a drive that needs an Intel RST or RAID driver
+- **Your own driver folder**
+
+---
+
+## After installing
+
+**Post Install** is on the desktop, and on Balanced and Extreme also in the ToolBox. It checks your PC and shows what is still open: missing drivers, the graphics driver, Bluetooth and printing if they are off, the refresh rate, BIOS settings such as XMP, the runtimes games need, activation and a restore point. Skip whatever you don't need.
+
+---
+
 ## Before you start
 
 - Windows 11 or Windows 10 22H2, 64-bit
@@ -108,11 +124,12 @@ Pick an edition and a Windows version. The app does the rest: download, check, b
 
 ## Getting started
 
-1. Download `ReimaginedOS-ISO-Builder-1.0.4.zip` from the [1.0.4 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.4) and extract all of it.
+1. Download `ReimaginedOS-ISO-Builder-1.0.5.zip` from the [1.0.5 release](https://github.com/cr1mix/ReimaginedOS-ISO-Builder/releases/tag/1.0.5) and extract all of it.
 2. Start `ReimaginedOS ISO Builder.exe`.
-3. Pick an edition and a Windows version, then press **Build the ISO**. It takes 30 to 60 minutes, or up to 90 when little memory is free.
+3. Pick an edition and a Windows version, check the **Your PC** page, then press **Build the ISO**. It takes 30 to 60 minutes, or up to 90 when little memory is free.
 4. Put the ISO on a USB stick with [Rufus](https://rufus.ie) (untick its Windows customisation options) or [Ventoy](https://www.ventoy.net).
 5. Start the PC from the stick and install.
+6. On the new desktop, open **Post Install**. It lists what is left to do on your PC, in the right order.
 
 Something broke on Balanced, Extreme or Baremetal? Tell me on [Discord](https://discord.gg/NjkgT7vXBb).
 

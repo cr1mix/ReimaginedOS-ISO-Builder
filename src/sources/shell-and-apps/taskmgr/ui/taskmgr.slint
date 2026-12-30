@@ -188,13 +188,34 @@ export component TaskManagerWindow inherits Window {
     callback startup-toggled(int, bool);
     callback service-action(int, string);
     callback search-changed(string);
+    callback nav(int);
+    in-out property <length> list-y;
+    out property <length> list-h: content.height - (root.page == 0 ? 57px : 45px);
+    forward-focus: keys;
 
-    function go(p: int) { root.page = p; root.page-changed(p); }
+    public function focus-list() { keys.focus(); }
 
-    FocusScope {
+    function go(p: int) {
+        if (p != root.page) {
+            root.search = "";
+            root.service-sel = -1;
+            root.list-y = 0px;
+        }
+        root.page = p;
+        keys.focus();
+        root.page-changed(p);
+    }
+
+    keys := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Delete && root.page == 0 && root.selected != "") { root.end-task(); return accept; }
-            if (e.modifiers.control && e.text == "f") { search-field.focus-input(); return accept; }
+            if (e.modifiers.control && e.text.to-lowercase() == "f" && (root.page == 0 || root.page == 3)) { search-field.focus-input(); return accept; }
+            if (e.text == Key.UpArrow) { root.nav(0); return accept; }
+            if (e.text == Key.DownArrow) { root.nav(1); return accept; }
+            if (e.text == Key.PageUp) { root.nav(2); return accept; }
+            if (e.text == Key.PageDown) { root.nav(3); return accept; }
+            if (e.text == Key.Home) { root.nav(4); return accept; }
+            if (e.text == Key.End) { root.nav(5); return accept; }
             if (e.text == Key.F5) { root.page-changed(root.page); return accept; }
             return reject;
         }
@@ -258,7 +279,7 @@ export component TaskManagerWindow inherits Window {
                     }
                 }
 
-                Rectangle {
+                content := Rectangle {
                     vertical-stretch: 1;
                     background: M3.surface-container-low;
                     border-radius: M3.shape-lg;
@@ -278,6 +299,8 @@ export component TaskManagerWindow inherits Window {
                         }
                         Divider { }
                         psa := ScrollArea {
+                            touch: true;
+                            viewport-y <=> root.list-y;
                             vertical-stretch: 1;
                             viewport-width: self.visible-width;
                             viewport-height: plist.preferred-height;
@@ -289,7 +312,7 @@ export component TaskManagerWindow inherits Window {
                                     if r.kind != 0: StateLayer { hovered: rta.has-hover; pressed: rta.pressed; }
                                     rta := TouchArea {
                                         enabled: r.kind != 0;
-                                        clicked => { root.selected = r.key; }
+                                        clicked => { keys.focus(); root.selected = r.key; }
                                         double-clicked => { if (r.count > 1) { root.toggle-group(r.key); } }
                                         pointer-event(e) => {
                                             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up && r.kind != 0) {
@@ -423,6 +446,8 @@ export component TaskManagerWindow inherits Window {
                         }
                         Divider { }
                         ssa := ScrollArea {
+                            touch: true;
+                            viewport-y <=> root.list-y;
                             vertical-stretch: 1;
                             viewport-width: self.visible-width;
                             viewport-height: slist.preferred-height;
@@ -481,6 +506,8 @@ export component TaskManagerWindow inherits Window {
                         }
                         Divider { }
                         vsa := ScrollArea {
+                            touch: true;
+                            viewport-y <=> root.list-y;
                             vertical-stretch: 1;
                             viewport-width: self.visible-width;
                             viewport-height: vlist.preferred-height;
@@ -491,7 +518,7 @@ export component TaskManagerWindow inherits Window {
                                     background: i == root.service-sel ? M3.secondary-container : transparent;
                                     StateLayer { hovered: vta.has-hover; pressed: vta.pressed; }
                                     vta := TouchArea {
-                                        clicked => { root.service-sel = i; }
+                                        clicked => { keys.focus(); root.service-sel = i; }
                                         pointer-event(e) => {
                                             if (e.button == PointerEventButton.right && e.kind == PointerEventKind.up) {
                                                 root.service-sel = i;

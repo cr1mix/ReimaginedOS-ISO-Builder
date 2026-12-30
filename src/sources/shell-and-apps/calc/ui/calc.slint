@@ -101,6 +101,7 @@ component HistoryPanel inherits Rectangle {
             vertical-alignment: center;
         }
         if root.items.length > 0: sa := ScrollArea {
+            touch: true;
             vertical-stretch: 1;
             viewport-width: self.visible-width;
             viewport-height: list.preferred-height;
@@ -167,9 +168,9 @@ export component CalcWindow inherits Window {
         key-pressed(e) => {
             if (e.modifiers.alt) { return reject; }
             if (e.modifiers.control) {
-                if (e.text == "c") { root.copy(); return accept; }
-                if (e.text == "v") { root.paste(); return accept; }
-                if (e.text == "h") { root.history-open = !root.history-open; root.settings-changed(); return accept; }
+                if (e.text.to-lowercase() == "c") { root.copy(); return accept; }
+                if (e.text.to-lowercase() == "v") { root.paste(); return accept; }
+                if (e.text.to-lowercase() == "h") { root.history-open = !root.history-open; root.settings-changed(); return accept; }
                 return reject;
             }
             if (e.text == Key.Return || e.text == "=") { root.key("="); return accept; }

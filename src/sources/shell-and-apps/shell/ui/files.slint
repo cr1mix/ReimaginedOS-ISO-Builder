@@ -86,6 +86,7 @@ export component FilesWindow inherits Window {
     in-out property <int> renaming: -1;
     in-out property <string> rename-text;
     in-out property <length> list-y;
+    in-out property <length> grid-y;
     out property <length> list-h: lv.visible-height;
     out property <int> cols: max(1, floor((root.width - 240px - 24px) / 112px));
     in property <bool> show-nav: root.width > 720px;
@@ -128,7 +129,10 @@ export component FilesWindow inherits Window {
 
     keys := FocusScope {
         key-pressed(e) => {
-            if (root.renaming >= 0) { return reject; }
+            if (root.renaming >= 0) {
+                if (e.text == Key.Escape) { root.rename-cancelled(); return accept; }
+                return reject;
+            }
             if (e.modifiers.control && (e.text == "l" || e.text == "L")) { root.edit-address(); return accept; }
             if (e.modifiers.control && (e.text == "f" || e.text == "F")) { search.focus(); return accept; }
             root.key(e.text, e.modifiers.control, e.modifiers.shift, e.modifiers.alt);
@@ -162,26 +166,35 @@ export component FilesWindow inherits Window {
                                 if !root.editing-address: TouchArea {
                                     clicked => { root.edit-address(); }
                                 }
-                                if !root.editing-address: HorizontalLayout {
-                                    padding-left: 10px;
-                                    padding-right: 10px;
-                                    spacing: 0px;
-                                    alignment: start;
-                                    for c[i] in root.crumbs: HorizontalLayout {
-                                        if i > 0: VerticalLayout { alignment: center; Icon { source: Icons.chevron-right; size: 16px; colorize: M3.on-surface-variant; } }
-                                        Rectangle {
-                                            width: ct.preferred-width + 12px;
-                                            height: 32px;
-                                            y: 4px;
-                                            border-radius: 16px;
-                                            StateLayer { border-radius: 16px; hovered: cta.has-hover; pressed: cta.pressed; }
-                                            ct := Text {
-                                                text: c.label;
-                                                color: i == root.crumbs.length - 1 ? M3.on-surface : M3.on-surface-variant;
-                                                font-size: M3.body-medium;
-                                                font-weight: i == root.crumbs.length - 1 ? 600 : 400;
+                                if !root.editing-address: Rectangle {
+                                    width: 100%;
+                                    height: 100%;
+                                    min-width: 0px;
+                                    clip: true;
+                                    crow := HorizontalLayout {
+                                        x: min(0px, parent.width - self.preferred-width);
+                                        width: max(self.preferred-width, parent.width);
+                                        height: parent.height;
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        spacing: 0px;
+                                        alignment: start;
+                                        for c[i] in root.crumbs: HorizontalLayout {
+                                            if i > 0: VerticalLayout { alignment: center; Icon { source: Icons.chevron-right; size: 16px; colorize: M3.on-surface-variant; } }
+                                            Rectangle {
+                                                width: ct.preferred-width + 12px;
+                                                height: 32px;
+                                                y: 4px;
+                                                border-radius: 16px;
+                                                StateLayer { border-radius: 16px; hovered: cta.has-hover; pressed: cta.pressed; }
+                                                ct := Text {
+                                                    text: c.label;
+                                                    color: i == root.crumbs.length - 1 ? M3.on-surface : M3.on-surface-variant;
+                                                    font-size: M3.body-medium;
+                                                    font-weight: i == root.crumbs.length - 1 ? 600 : 400;
+                                                }
+                                                cta := TouchArea { clicked => { root.crumb-clicked(c.index); } }
                                             }
-                                            cta := TouchArea { clicked => { root.crumb-clicked(c.index); } }
                                         }
                                     }
                                 }
@@ -367,6 +380,7 @@ export component FilesWindow inherits Window {
                                             single-line: true;
                                             init => { self.focus(); self.select-all(); }
                                             accepted => { root.rename-done(i, self.text); keys.focus(); }
+                                            changed has-focus => { if (!self.has-focus && root.renaming == i) { root.rename-done(i, self.text); } }
                                             key-pressed(e) => {
                                                 if (e.text == Key.Escape) { root.rename-cancelled(); keys.focus(); return accept; }
                                                 reject
@@ -376,6 +390,7 @@ export component FilesWindow inherits Window {
                                 }
                             }
                             gv := ListView {
+                                content-y <=> root.grid-y;
                                 width: parent.width;
                                 height: parent.height;
                                 visible: root.view == 1;

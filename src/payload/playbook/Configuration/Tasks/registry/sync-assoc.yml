@@ -1,4 +1,4 @@
----
+﻿---
 title: Sync, clipboard and file associations
 description: 'Sync, clipboard, input and file-association tweaks'
 privilege: TrustedInstaller
@@ -52,3 +52,4 @@ actions:
     type: REG_DWORD
     operation: add
     errorAction: Ignore
+

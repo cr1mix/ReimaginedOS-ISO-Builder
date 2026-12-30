@@ -18,6 +18,7 @@ export global Status {
     in property <int> bat: -1;
     in property <bool> charging;
     in property <string> tip;
+    in property <string> layout-name;
 }
 
 component BarButton inherits Rectangle {
@@ -81,6 +82,7 @@ export component TaskbarWindow inherits Window {
     callback task-middle-clicked(int);
     callback tray-clicked(int, int, length);
     callback status-clicked(length);
+    callback layout-clicked();
     callback clock-clicked(length);
     callback show-desktop();
     callback bar-right-clicked(length);
@@ -164,6 +166,13 @@ export component TaskbarWindow inherits Window {
                 right-clicked(x, y) => { root.tray-clicked(ti.id, 2, tail.x + self.x + self.width / 2); }
                 middle-clicked => { root.tray-clicked(ti.id, 3, tail.x + self.x + self.width / 2); }
                 Image { source: ti.icon; width: 16px; height: 16px; image-rendering: smooth; }
+            }
+
+            if Status.layout-name != "": BarButton {
+                width: 36px;
+                label: "Keyboard layout " + Status.layout-name;
+                clicked => { root.layout-clicked(); }
+                Text { text: Status.layout-name; color: M3.on-surface; font-size: M3.label-large; horizontal-alignment: center; vertical-alignment: center; }
             }
 
             status := BarButton {

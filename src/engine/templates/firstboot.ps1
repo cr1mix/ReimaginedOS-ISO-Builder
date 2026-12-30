@@ -30,8 +30,29 @@ if ((Get-ItemProperty $ncsi -ErrorAction SilentlyContinue).EnableActiveProbing -
     Restart-Service NlaSvc -Force -ErrorAction SilentlyContinue
     L "internet check (NCSI probe) back on: $((Get-ItemProperty $ncsi).EnableActiveProbing)"
 }
+$lic = Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction SilentlyContinue | Select-Object -First 1
+for ($i = 1; $i -le 6 -and $lic -and $lic.LicenseStatus -ne 1; $i++) {
+    Start-Sleep 5
+    try { Invoke-CimMethod -InputObject $lic -MethodName Activate -ErrorAction Stop | Out-Null; L 'Windows activation: activated'; break }
+    catch {
+        $code = '0x{0:X8}' -f [uint32]$_.Exception.ErrorData.error_Code
+        L "Windows activation (try $i): $code$(if ($code -eq '0x803F7001') { ', no digital licence for this PC' })"
+        if ($code -notlike '0x8007*') { break }
+    }
+}
 $xa = Join-Path $env:ProgramData 'ReimaginedOS\Scripts\extreme-apply.ps1'
 if (Test-Path $xa) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $xa | Out-Null }
+$tb = Join-Path $env:ProgramFiles 'ReimaginedOS ToolBox\reimaginedos_toolbox.exe'
+if (Test-Path $tb) {
+    try {
+        $trg = New-ScheduledTaskTrigger -AtLogOn; $trg.Delay = 'PT3M'
+        $act = New-ScheduledTaskAction -Execute $tb -Argument '--record-state'
+        $pr = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Highest
+        $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+        Register-ScheduledTask -TaskName 'ReimaginedOS Record State' -Action $act -Trigger $trg -Principal $pr -Settings $set -Force -ErrorAction Stop | Out-Null
+        L 'ToolBox: switch states are recorded once at the next sign-in'
+    } catch { L "ToolBox state task not registered: $($_.Exception.Message)" }
+}
 Start-Sleep 30
 $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
 for ($i = 1; $i -le 5 -and (Test-Path $mp); $i++) {
@@ -147,7 +168,17 @@ L 'time sync configured'
 
 {{EDITION}}
 
-try { Set-MpPreference -ScanAvgCPULoadFactor 20 -EnableLowCpuPriority $true -ScanOnlyIfIdleEnabled $true -DisableCatchupQuickScan $true -DisableCatchupFullScan $true } catch {}
+$scan = [ordered]@{ ScanAvgCPULoadFactor = 20; EnableLowCpuPriority = $true; ScanOnlyIfIdleEnabled = $true; DisableCatchupQuickScan = $true; DisableCatchupFullScan = $true }
+$mpc = Get-Command Set-MpPreference -ErrorAction SilentlyContinue
+if ($mpc -and (Get-Service WinDefend -ErrorAction SilentlyContinue)) {
+    $set = @()
+    foreach ($k in $scan.Keys) {
+        if (-not $mpc.Parameters.ContainsKey($k)) { continue }
+        $one = @{ $k = $scan[$k] }
+        try { Set-MpPreference @one -ErrorAction Stop; $set += $k } catch { L "Defender scan setting $k refused: $($_.Exception.Message)" }
+    }
+    L "Defender scan settings: $($set -join ', ')"
+}
 
 $pa = Join-Path $root 'power-apply.ps1'
 if (Test-Path $pa) { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $pa | Out-Null; L 'power plan applied' }

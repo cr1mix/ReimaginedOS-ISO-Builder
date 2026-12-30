@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'SilentlyContinue'
+﻿$ErrorActionPreference = 'SilentlyContinue'
 $dir = "$env:ProgramData\ReimaginedOS"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 

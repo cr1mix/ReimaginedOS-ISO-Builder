@@ -1,4 +1,4 @@
-param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
 $ErrorActionPreference = 'SilentlyContinue'
 if ($Mode -eq 'Status') {
     try { $e=Test-Path 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32' } catch { $e=$false }; 'DET|classic_menu|' + $(if($e){'on'}else{'off'})

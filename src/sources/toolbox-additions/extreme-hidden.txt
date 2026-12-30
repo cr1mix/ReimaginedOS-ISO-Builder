@@ -27,3 +27,10 @@ Explorer/Web-Search-In-Start
 # Extreme ships without the Windows Search indexer and SearchHost
 Explorer/SearchHost-Restore
 Services/Search
+# Extreme's file manager is ReimaginedOS Files, and it ships the ReimaginedOS apps already
+Explorer/Open-To-This-PC
+Apps/ReimaginedOS-Notepad
+Apps/ReimaginedOS-Calculator
+Apps/ReimaginedOS-Image-Viewer
+Apps/ReimaginedOS-Task-Manager
+Apps/ReimaginedOS-Snip

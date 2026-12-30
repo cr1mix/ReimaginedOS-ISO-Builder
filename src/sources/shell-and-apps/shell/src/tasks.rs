@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use ros_common::icons::{self, Buffer};
 use windows::core::BOOL;
-use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{GetLastError, SetLastError, ERROR_ACCESS_DENIED, HWND, LPARAM, WIN32_ERROR, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::Storage::EnhancedStorage::PKEY_AppUserModel_ID;
 use windows::Win32::System::Com::CoTaskMemFree;
@@ -11,7 +11,7 @@ use windows::Win32::UI::Shell::PropertiesSystem::{IPropertyStore, SHGetPropertyS
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetClassLongPtrW, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW, GetWindowTextW, IsIconic, IsWindow, IsWindowVisible,
     IsZoomed, PostMessageW, SendMessageTimeoutW, ShowWindowAsync, GCLP_HICON, GCLP_HICONSM, GWL_EXSTYLE, GWL_STYLE, GW_OWNER, HICON, ICON_BIG,
-    ICON_SMALL, ICON_SMALL2, SMTO_ABORTIFHUNG, SMTO_BLOCK, SW_MINIMIZE, SW_RESTORE, WM_CLOSE, WM_GETICON, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
+    ICON_SMALL, ICON_SMALL2, SMTO_ABORTIFHUNG, SMTO_BLOCK, SC_CLOSE, SC_MINIMIZE, SC_RESTORE, SHOW_WINDOW_CMD, SW_MINIMIZE, SW_RESTORE, WM_CLOSE, WM_GETICON, WM_SYSCOMMAND, WS_EX_APPWINDOW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_MINIMIZEBOX,
 };
 
@@ -199,30 +199,38 @@ impl Tasks {
     }
 }
 
+fn show(h: HWND, cmd: SHOW_WINDOW_CMD, sys: u32) {
+    unsafe {
+        SetLastError(WIN32_ERROR(0));
+        let _ = ShowWindowAsync(h, cmd);
+        if GetLastError() == ERROR_ACCESS_DENIED {
+            let _ = PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(sys as usize), LPARAM(0));
+        }
+    }
+}
+
 pub fn activate(h: HWND) {
     unsafe {
         if IsIconic(h).as_bool() {
-            let _ = ShowWindowAsync(h, SW_RESTORE);
+            show(h, SW_RESTORE, SC_RESTORE);
         }
     }
     util::force_foreground(h);
 }
 
 pub fn minimize(h: HWND) {
-    unsafe {
-        let _ = ShowWindowAsync(h, SW_MINIMIZE);
-    }
+    show(h, SW_MINIMIZE, SC_MINIMIZE);
 }
 
 pub fn restore(h: HWND) {
-    unsafe {
-        let _ = ShowWindowAsync(h, SW_RESTORE);
-    }
+    show(h, SW_RESTORE, SC_RESTORE);
 }
 
 pub fn close(h: HWND) {
     unsafe {
-        let _ = PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0));
+        if PostMessageW(Some(h), WM_CLOSE, WPARAM(0), LPARAM(0)).is_err() {
+            let _ = PostMessageW(Some(h), WM_SYSCOMMAND, WPARAM(SC_CLOSE as usize), LPARAM(0));
+        }
     }
 }
 

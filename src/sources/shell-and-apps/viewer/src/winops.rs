@@ -77,9 +77,7 @@ pub fn copy_image(owner: Option<HWND>, b: &Buf) -> bool {
     }
 }
 
-pub fn show_in_folder(p: &Path) {
-    let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{}", p.display())).spawn();
-}
+pub use ros_common::show_in_folder;
 
 pub fn local_time(t: std::time::SystemTime) -> String {
     let Ok(d) = t.duration_since(std::time::UNIX_EPOCH) else { return String::new() };

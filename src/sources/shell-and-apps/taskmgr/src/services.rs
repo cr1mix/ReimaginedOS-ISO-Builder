@@ -1,8 +1,8 @@
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 use windows::Win32::System::Services::{
-    CloseServiceHandle, ControlService, EnumServicesStatusExW, OpenSCManagerW, OpenServiceW, QueryServiceConfigW, StartServiceW,
+    CloseServiceHandle, ControlService, EnumServicesStatusExW, OpenSCManagerW, OpenServiceW, QueryServiceConfigW, QueryServiceStatus, StartServiceW,
     ENUM_SERVICE_STATUS_PROCESSW, QUERY_SERVICE_CONFIGW, SC_ENUM_PROCESS_INFO, SC_MANAGER_CONNECT, SC_MANAGER_ENUMERATE_SERVICE,
-    SERVICE_CONTROL_STOP, SERVICE_QUERY_CONFIG, SERVICE_START, SERVICE_STATE_ALL, SERVICE_STATUS, SERVICE_STOP, SERVICE_WIN32,
+    SERVICE_CONTROL_STOP, SERVICE_QUERY_CONFIG, SERVICE_QUERY_STATUS, SERVICE_START, SERVICE_STATE_ALL, SERVICE_STATUS, SERVICE_STOP, SERVICE_WIN32,
 };
 
 #[derive(Clone)]
@@ -102,4 +102,41 @@ pub fn control(name: &str, start: bool) -> Result<(), String> {
         let _ = CloseServiceHandle(scm);
         r
     }
+}
+
+fn state(name: &str) -> Option<u32> {
+    unsafe {
+        let scm = OpenSCManagerW(PCWSTR::null(), PCWSTR::null(), SC_MANAGER_CONNECT).ok()?;
+        let r = OpenServiceW(scm, &HSTRING::from(name), SERVICE_QUERY_STATUS).ok().and_then(|h| {
+            let mut st = SERVICE_STATUS::default();
+            let ok = QueryServiceStatus(h, &mut st).is_ok();
+            let _ = CloseServiceHandle(h);
+            ok.then_some(st.dwCurrentState.0)
+        });
+        let _ = CloseServiceHandle(scm);
+        r
+    }
+}
+
+pub fn run(name: &str, stop: bool, start: bool) -> Result<(), String> {
+    let wait = |pending: u32| {
+        for _ in 0..150 {
+            if state(name) != Some(pending) {
+                return true;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(200));
+        }
+        false
+    };
+    if stop {
+        control(name, false)?;
+        if !wait(3) || (start && state(name) != Some(1)) {
+            return Err("It is still stopping. Try again in a moment.".into());
+        }
+    }
+    if start {
+        control(name, true)?;
+        wait(2);
+    }
+    Ok(())
 }

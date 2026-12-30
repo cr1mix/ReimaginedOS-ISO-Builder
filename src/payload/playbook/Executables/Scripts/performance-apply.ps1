@@ -6,6 +6,7 @@ $ErrorActionPreference = 'SilentlyContinue'
 $dir = "$env:ProgramData\ReimaginedOS"
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
+
 $ifeo = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options'
 
 function Set-Ifeo([string]$exe, [int]$cpu, [int]$io) {

@@ -141,6 +141,7 @@ pub fn fit(s: &mut Shell) {
             let _ = SetWindowPos(hw, None, x, y, w, h, SWP_NOACTIVATE | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER);
         }
         crate::start::shape(hw, w, h);
+        keep_styles(hw);
     }
     let tray_w = if s.bar_full { ((s.tray_model.row_count() as f32 * 34.0 + 190.0) * s.scale) as i32 } else { 0 };
     tray::place(r, RECT { left: (r.right - tray_w).max(r.left), top: r.top, right: r.right, bottom: r.bottom });
@@ -201,7 +202,7 @@ fn is_fullscreen(h: HWND) -> bool {
 
 pub fn on_foreground(s: &mut Shell, h: isize) {
     let hw = HWND(h as *mut _);
-    if hw == crate::host::hwnd() {
+    if hw == crate::host::hwnd() || bar_hwnd(s) == Some(hw) {
         return;
     }
     s.fg = h;
@@ -537,7 +538,9 @@ pub fn update_status(s: &mut Shell) {
         tip += &format!(" · Battery {p}%{}", if ch { ", charging" } else { "" });
     }
     g.set_tip(tip.clone().into());
-    crate::start::set_status(g.get_net(), g.get_vol(), g.get_bat(), g.get_charging(), &tip);
+    let layout = crate::keyboard::label();
+    g.set_layout_name(layout.clone().into());
+    crate::start::set_status(g.get_net(), g.get_vol(), g.get_bat(), g.get_charging(), &tip, &layout);
 }
 
 pub fn create() -> Result<TaskbarWindow, slint::PlatformError> {
@@ -554,6 +557,7 @@ pub fn create() -> Result<TaskbarWindow, slint::PlatformError> {
     ui.on_start_clicked(|| crate::start::toggle(crate::start::Page::Apps));
     ui.on_search_clicked(|| crate::start::toggle(crate::start::Page::Search));
     ui.on_start_right_clicked(|_x| crate::start::power_menu());
+    ui.on_layout_clicked(crate::switch_layout);
     ui.on_status_clicked(|x| crate::flyouts::toggle_quick(x));
     ui.on_clock_clicked(|x| crate::flyouts::toggle_calendar(x));
     Ok(ui)
@@ -568,6 +572,14 @@ pub fn attach_models(ui: &TaskbarWindow, t: &Rc<VecModel<TaskItem>>, tr: &Rc<Vec
     ui.set_tray(ModelRc::from(tr.clone()));
 }
 
+fn keep_styles(b: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, GWL_EXSTYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW};
+    let want = (WS_EX_NOACTIVATE.0 | WS_EX_TOOLWINDOW.0) as isize;
+    if unsafe { GetWindowLongPtrW(b, GWL_EXSTYLE) } & want != want {
+        util::make_tool_window(b, true, false);
+    }
+}
+
 pub fn keep_on_top(s: &mut Shell) {
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowLongPtrW, IsWindowVisible, GWL_EXSTYLE, WS_EX_TOPMOST};
     let Some(b) = bar_hwnd(s) else { return };
@@ -576,6 +588,7 @@ pub fn keep_on_top(s: &mut Shell) {
             crate::util::log("taskbar: was hidden, showing it again");
             let _ = s.bar.show();
         }
+        keep_styles(b);
         if !s.fullscreen && GetWindowLongPtrW(b, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize == 0 {
             crate::util::log("taskbar: lost topmost, setting it again");
             let _ = SetWindowPos(b, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);

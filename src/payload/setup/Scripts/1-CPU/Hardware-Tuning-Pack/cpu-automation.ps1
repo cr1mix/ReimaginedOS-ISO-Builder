@@ -1,4 +1,4 @@
-param(
+﻿param(
     [switch]$Persist,
     [switch]$Quiet
 )

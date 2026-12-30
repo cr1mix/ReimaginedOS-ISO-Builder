@@ -1,4 +1,4 @@
----
+﻿---
 title: Compatibility fixes
 description: Real-world compatibility fixes (mapped drives UAC, WPBT, dual-boot clock already in optimize, Edge WebView when Edge removed)
 privilege: TrustedInstaller

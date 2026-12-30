@@ -1,4 +1,5 @@
 ﻿param([ValidateSet('ReimaginedOS', 'Clean', 'Black')][string]$Style = 'ReimaginedOS')
+
 $ErrorActionPreference = 'Stop'
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -16,6 +17,7 @@ if ($Style -eq 'Black') {
     Set-ItemProperty $desk -Name WallpaperStyle -Value '10'
     Set-ItemProperty $desk -Name TileWallpaper -Value '0'
 }
+
 if (-not [RosWall]::SystemParametersInfo(0x14, 0, $file, 3)) { Write-Output 'Windows refused the wallpaper change'; exit 1 }
 Write-Output $(switch ($Style) { 'Black' { 'Wallpaper: solid black' } 'Clean' { 'Wallpaper: ReimaginedOS (clean, no wordmark)' } default { 'Wallpaper: ReimaginedOS (default)' } })
 exit 0

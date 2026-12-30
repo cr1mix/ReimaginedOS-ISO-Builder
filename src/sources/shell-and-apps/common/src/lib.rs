@@ -80,6 +80,43 @@ pub fn fit_to_screen(w: &slint::Window, pref_w: f32, pref_h: f32) {
         w.set_position(slint::LogicalPosition::new(x.max(r.left as f32 / scale), y.max(r.top as f32 / scale)));
     }
 }
+pub fn sync_model<T: Clone + PartialEq + 'static>(m: &slint::VecModel<T>, items: Vec<T>) {
+    use slint::Model;
+    let n = items.len();
+    for (i, it) in items.into_iter().enumerate() {
+        match m.row_data(i) {
+            Some(old) if old == it => {}
+            Some(_) => m.set_row_data(i, it),
+            None => m.push(it),
+        }
+    }
+    while m.row_count() > n {
+        m.remove(m.row_count() - 1);
+    }
+}
+
+pub const SHOW_IN_FILES: usize = 0x524F_5301;
+
+pub fn show_in_folder(path: &std::path::Path) {
+    use std::os::windows::process::CommandExt;
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::Foundation::{LPARAM, WPARAM};
+    use windows::Win32::System::DataExchange::COPYDATASTRUCT;
+    use windows::Win32::UI::WindowsAndMessaging::{AllowSetForegroundWindow, FindWindowW, SendMessageTimeoutW, ASFW_ANY, SMTO_ABORTIFHUNG, WM_COPYDATA};
+    let text: Vec<u16> = path.to_string_lossy().encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        if let Ok(h) = FindWindowW(w!("ReimaginedOS.ShellHost"), PCWSTR::null()) {
+            let cds = COPYDATASTRUCT { dwData: SHOW_IN_FILES, cbData: (text.len() * 2) as u32, lpData: text.as_ptr() as *mut _ };
+            let mut done = 0usize;
+            let _ = AllowSetForegroundWindow(ASFW_ANY);
+            SendMessageTimeoutW(h, WM_COPYDATA, WPARAM(0), LPARAM(&cds as *const _ as isize), SMTO_ABORTIFHUNG, 2000, Some(&mut done));
+            if done == 1 {
+                return;
+            }
+        }
+    }
+    let _ = std::process::Command::new("explorer.exe").raw_arg(format!("/select,\"{}\"", path.display())).spawn();
+}
 pub fn data_dir(app: &str) -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
     let d = base.join("ReimaginedOS").join(app);

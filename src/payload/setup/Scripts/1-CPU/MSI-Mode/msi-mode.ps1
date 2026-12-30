@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'SilentlyContinue'
+﻿$ErrorActionPreference = 'SilentlyContinue'
 $bkDir = Join-Path $env:SystemDrive 'ReimaginedOS-ServiceBackup'
 New-Item -ItemType Directory -Force -Path $bkDir | Out-Null
 $log = Join-Path $bkDir 'msi-mode.log'

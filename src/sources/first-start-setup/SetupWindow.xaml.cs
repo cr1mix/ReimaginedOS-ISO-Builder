@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -595,7 +595,7 @@ namespace ReimaginedOS.Setup
                 } });
             }
             if (Sys.IsWindows10)
-                _jobs.Add(new Job { Title = "App Installer (winget, 300 MB)", NeedsInternet = true, Run = () => RunLogged("winget", Sys.RunScriptAsync(S(@"16-Apps\Install-Apps\Install-App.ps1"), "-App Winget")) });
+                _jobs.Add(new Job { Title = "App Installer (winget, 300 MB)", NeedsInternet = true, Run = () => RunLogged("winget", Sys.RunScriptAsync(S(@"16-Apps\Install-App.ps1"), "-App Winget")) });
             if (_browser != "None") Cmd(true, _browser, $@"16-Apps\Install-Apps\{_browser}-Run.cmd", net: true);
             Cmd(_zip.On, "7-Zip", @"16-Apps\Install-Apps\7-Zip-Run.cmd", net: true);
             Cmd(_gaming.On, "Gaming Essentials", @"16-Apps\Runtimes\Gaming-Essentials-Run.cmd", net: true);

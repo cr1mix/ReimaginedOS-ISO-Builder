@@ -1,4 +1,4 @@
-param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
 $ErrorActionPreference = 'SilentlyContinue'
 if ($Mode -eq 'Status') {
     try { $v=(Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -ErrorAction Stop).MinAnimate } catch { $v='1' }; 'DET|v_anim|' + $(if($v -eq '1'){'on'}else{'off'})

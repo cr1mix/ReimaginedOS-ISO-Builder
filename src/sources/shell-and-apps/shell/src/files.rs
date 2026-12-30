@@ -92,11 +92,14 @@ struct Win {
     cut: Vec<String>,
     pending_select: Option<String>,
     pending_rename: bool,
+    fresh: bool,
+    reload_after: bool,
 }
 
 thread_local! {
     static WINS: RefCell<Vec<Win>> = const { RefCell::new(Vec::new()) };
     static NEXT: Cell<u32> = const { Cell::new(1) };
+    static WATCHING: Cell<bool> = const { Cell::new(false) };
     static TYPE_NAMES: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
 }
 
@@ -104,14 +107,16 @@ fn with<R>(id: u32, f: impl FnOnce(&mut Win) -> R) -> Option<R> {
     WINS.with(|w| w.try_borrow_mut().ok().and_then(|mut v| v.iter_mut().find(|x| x.id == id).map(f)))
 }
 
-pub fn main(path: Option<String>) -> i32 {
+pub fn main(args: &[String]) -> i32 {
+    let select = args.first().is_some_and(|a| a.eq_ignore_ascii_case("--select"));
+    let path = args.get(select as usize).cloned();
     unsafe {
         let _ = CreateMutexW(None, true, &HSTRING::from(r"Local\ReimaginedOS.Files"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
             if let Ok(h) = FindWindowW(w!("ReimaginedOS.FilesIPC"), PCWSTR::null()) {
                 if !h.is_invalid() {
                     let p: Vec<u16> = path.clone().unwrap_or_default().encode_utf16().chain(Some(0)).collect();
-                    let cds = COPYDATASTRUCT { dwData: 1, cbData: (p.len() * 2) as u32, lpData: p.as_ptr() as *mut _ };
+                    let cds = COPYDATASTRUCT { dwData: if select { IPC_SELECT } else { IPC_OPEN }, cbData: (p.len() * 2) as u32, lpData: p.as_ptr() as *mut _ };
                     let _ = windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(windows::Win32::UI::WindowsAndMessaging::ASFW_ANY);
                     SendMessageW(h, WM_COPYDATA, Some(WPARAM(0)), Some(LPARAM(&cds as *const _ as isize)));
                     return 0;
@@ -122,9 +127,29 @@ pub fn main(path: Option<String>) -> i32 {
     util::init_com();
     menu::init_dark();
     ipc_window();
-    open_window(path.as_deref());
+    open_from_args(path.as_deref(), select);
     let _ = slint::run_event_loop_until_quit();
     0
+}
+
+const IPC_OPEN: usize = 1;
+const IPC_SELECT: usize = 2;
+
+fn open_from_args(path: Option<&str>, select: bool) {
+    let Some(p) = path.filter(|_| select) else {
+        open_window(path);
+        return;
+    };
+    let p = p.trim().trim_matches('"');
+    match Path::new(p).parent() {
+        Some(dir) if dir.is_dir() => {
+            let id = open_window(Some(&dir.to_string_lossy()));
+            with(id, |w| w.pending_select = Some(p.to_string()));
+        }
+        _ => {
+            open_window(Some(p));
+        }
+    }
 }
 
 fn ipc_window() {
@@ -139,10 +164,11 @@ fn ipc_window() {
 unsafe extern "system" fn ipc_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     if msg == WM_COPYDATA && lp.0 != 0 {
         let cds = &*(lp.0 as *const COPYDATASTRUCT);
-        if cds.dwData == 1 {
+        if cds.dwData == IPC_OPEN || cds.dwData == IPC_SELECT {
+            let select = cds.dwData == IPC_SELECT;
             let w = std::slice::from_raw_parts(cds.lpData as *const u16, cds.cbData as usize / 2);
             let p = util::from_wide(w);
-            slint::Timer::single_shot(std::time::Duration::ZERO, move || open_window(if p.is_empty() { None } else { Some(&p) }));
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || open_from_args((!p.is_empty()).then_some(p.as_str()), select));
             return LRESULT(1);
         }
     }
@@ -372,12 +398,12 @@ fn needs_own_icon(e: &Entry, virtual_loc: bool, thumbs: bool) -> bool {
     OWN_ICON_EXT.contains(&e.ext.as_str()) || (thumbs && THUMB_EXT.contains(&e.ext.as_str()))
 }
 
-fn open_window(path: Option<&str>) {
+fn open_window(path: Option<&str>) -> u32 {
     let ui = match FilesWindow::new() {
         Ok(u) => u,
         Err(e) => {
             log(&format!("files: {e}"));
-            return;
+            return 0;
         }
     };
     let id = NEXT.with(|n| {
@@ -428,16 +454,29 @@ fn open_window(path: Option<&str>) {
             let _ = shellmenu::show(&[p], &[], &[]);
         }
     });
-    ui.on_row_clicked(move |i| click(id, i as usize));
+    ui.on_row_clicked(move |i| {
+        commit_rename(id);
+        click(id, i as usize);
+    });
     ui.on_row_opened(move |i| {
         if let Some(e) = with(id, |w| w.view.get(i as usize).map(|&k| w.entries[k].clone())).flatten() {
             open_entry(id, &e, false);
         }
     });
-    ui.on_row_right_clicked(move |i| item_menu(id, i as usize));
-    ui.on_background_clicked(move || select_only(id, &[]));
-    ui.on_background_right_clicked(move || background_menu(id));
+    ui.on_row_right_clicked(move |i| {
+        commit_rename(id);
+        item_menu(id, i as usize);
+    });
+    ui.on_background_clicked(move || {
+        commit_rename(id);
+        select_only(id, &[]);
+    });
+    ui.on_background_right_clicked(move || {
+        commit_rename(id);
+        background_menu(id);
+    });
     ui.on_header_clicked(move |c| {
+        commit_rename(id);
         with(id, |w| {
             if w.sort_col == c {
                 w.sort_desc = !w.sort_desc;
@@ -470,9 +509,14 @@ fn open_window(path: Option<&str>) {
             }
         });
     });
-    ui.on_rename_done(move |i, t| finish_rename(id, i as usize, t.as_str()));
+    ui.on_rename_done(move |i, t| {
+        if with(id, |w| w.ui.get_renaming() == i).unwrap_or(false) {
+            finish_rename(id, i as usize, t.as_str());
+        }
+    });
     ui.on_rename_cancelled(move || {
         with(id, |w| w.ui.set_renaming(-1));
+        reload_if_missed(id);
     });
     ui.on_more_clicked(move || more_menu(id));
     ui.on_new_folder(move || new_item(id, false));
@@ -507,18 +551,27 @@ fn open_window(path: Option<&str>) {
             cut: Vec::new(),
             pending_select: None,
             pending_rename: false,
+            fresh: true,
+            reload_after: false,
         })
     });
     with(id, |w| {
         let _ = w.ui.show();
-        ros_common::style_window(w.ui.window());
-        if let Some(h) = ros_common::hwnd_of(w.ui.window()) {
-            util::force_foreground(h);
-        }
         w.ui.invoke_focus_list();
     });
+    to_front(id, 50);
     fill_nav(id);
     navigate(id, start, false);
+    watch();
+    id
+}
+
+fn to_front(id: u32, tries: u32) {
+    match with(id, |w| ros_common::hwnd_of(w.ui.window()).inspect(|_| ros_common::style_window(w.ui.window()))) {
+        Some(Some(h)) => util::force_foreground(h),
+        Some(None) if tries > 0 => slint::Timer::single_shot(std::time::Duration::from_millis(20), move || to_front(id, tries - 1)),
+        _ => {}
+    }
 }
 
 fn close_window(id: u32) {
@@ -578,7 +631,7 @@ fn fill_nav(id: u32) {
     items.push((mk("Recycle Bin", 10, String::new()), Some(RECYCLE_BIN.into())));
     with(id, |w| {
         w.nav = items.iter().map(|(_, p)| p.clone()).collect();
-        w.nav_model.set_vec(items.into_iter().map(|(n, _)| n).collect::<Vec<_>>());
+        util::sync_model(&w.nav_model, items.into_iter().map(|(n, _)| n).collect::<Vec<_>>());
         mark_nav(w);
     });
 }
@@ -597,7 +650,9 @@ fn mark_nav(w: &mut Win) {
 }
 
 fn navigate(id: u32, loc: Loc, record: bool) {
+    commit_rename(id);
     with(id, |w| {
+        w.fresh = true;
         if record && w.loc != loc {
             let old = std::mem::replace(&mut w.loc, loc.clone());
             w.back.push(old);
@@ -607,15 +662,16 @@ fn navigate(id: u32, loc: Loc, record: bool) {
         }
         w.ui.set_filter("".into());
         w.ui.set_renaming(-1);
-        w.ui.set_list_y(0.0);
         w.pending_select = None;
     });
     reload(id);
 }
 
 fn go_history(id: u32, back: bool) {
+    commit_rename(id);
     let target = with(id, |w| {
         let t = if back { w.back.pop() } else { w.forward.pop() }?;
+        w.fresh = true;
         let cur = std::mem::replace(&mut w.loc, t.clone());
         if back {
             w.forward.push(cur.clone());
@@ -690,10 +746,12 @@ fn crumb(id: u32, i: usize) {
 }
 
 fn reload(id: u32) {
-    let Some((loc, show_hidden, generation, keep)) = with(id, |w| {
+    let Some((loc, show_hidden, generation)) = with(id, |w| {
         w.generation += 1;
-        let keep: Vec<String> = w.sel.iter().enumerate().filter(|(_, s)| **s).map(|(i, _)| w.entries[i].path.clone()).collect();
-        w.ui.set_loading(true);
+        w.reload_after = false;
+        if w.fresh {
+            w.ui.set_loading(true);
+        }
         w.ui.set_can_back(!w.back.is_empty());
         w.ui.set_can_forward(!w.forward.is_empty());
         w.ui.set_can_up(parent_of(&w.loc).is_some());
@@ -705,13 +763,14 @@ fn reload(id: u32) {
         let cr: Vec<Crumb> = crumbs(&w.loc).into_iter().enumerate().map(|(i, (l, _))| Crumb { label: l.into(), index: i as i32 }).collect();
         w.ui.set_crumbs(ModelRc::from(Rc::new(VecModel::from(cr))));
         mark_nav(w);
-        (w.loc.clone(), w.show_hidden, w.generation, keep)
+        (w.loc.clone(), w.show_hidden, w.generation)
     }) else {
         return;
     };
     std::thread::spawn(move || {
         util::init_com();
         let virtual_loc = matches!(loc, Loc::Shell(..));
+        watch_folder(id, &loc);
         let res = match &loc {
             Loc::Fs(p) => list_fs(p, show_hidden),
             Loc::Shell(p, _) => list_shell(p),
@@ -725,6 +784,10 @@ fn reload(id: u32) {
                 if w.generation != generation {
                     return;
                 }
+                if w.ui.get_renaming() >= 0 && !w.fresh {
+                    w.reload_after = true;
+                    return;
+                }
                 w.ui.set_loading(false);
                 match res {
                     Ok(mut entries) => {
@@ -734,18 +797,35 @@ fn reload(id: u32) {
                             }
                         }
                         w.icons = entries.iter().map(|e| if e.dir { folder.clone() } else { by_ext.get(&e.ext).cloned() }).collect();
-                        let sel_paths = match w.pending_select.take() {
-                            Some(p) => vec![p],
-                            None => keep,
+                        let wanted = w.pending_select.take();
+                        let show = wanted.is_some();
+                        let focused = w.view.get(w.focus).and_then(|&k| w.entries.get(k)).map(|e| e.path.clone());
+                        let sel_paths: std::collections::HashSet<String> = match wanted {
+                            Some(p) => std::iter::once(p.to_lowercase()).collect(),
+                            None => w.sel.iter().zip(&w.entries).filter(|(s, _)| **s).map(|(_, e)| e.path.to_lowercase()).collect(),
                         };
-                        w.sel = entries.iter().map(|e| sel_paths.iter().any(|p| p.eq_ignore_ascii_case(&e.path))).collect();
+                        let held = if show || w.fresh { None } else { top_items(w) };
+                        w.sel = entries.iter().map(|e| sel_paths.contains(&e.path.to_lowercase())).collect();
                         w.entries = entries;
                         w.ui.set_empty_text(if virtual_loc { "Nothing here." } else { "This folder is empty." }.into());
                         apply_view(w);
-                        if let Some(pos) = w.view.iter().position(|&k| w.sel[k]) {
+                        if let Some(to) = held.and_then(|h| place_of(w, &h)) {
+                            set_scroll(w, to);
+                            slint::Timer::single_shot(std::time::Duration::from_millis(60), move || {
+                                with(id, |w| if w.generation == generation { set_scroll(w, to) });
+                            });
+                        }
+                        let at = |w: &Win, p: &str| w.view.iter().position(|&k| w.sel[k] && w.entries[k].path == p);
+                        let pos = focused.and_then(|p| at(w, &p)).or_else(|| w.view.iter().position(|&k| w.sel[k]));
+                        if let Some(pos) = pos {
                             w.focus = pos;
                             w.anchor = pos;
-                            scroll_into_view(w, pos);
+                            if show {
+                                scroll_into_view(w, pos);
+                                slint::Timer::single_shot(std::time::Duration::from_millis(60), move || {
+                                    with(id, |w| if w.generation == generation { scroll_into_view(w, pos) });
+                                });
+                            }
                             if w.pending_rename {
                                 w.pending_rename = false;
                                 let name = w.entries[w.view[pos]].name.clone();
@@ -764,6 +844,107 @@ fn reload(id: u32) {
             });
             load_own_icons(id);
         });
+    });
+}
+
+fn reload_if_missed(id: u32) {
+    if with(id, |w| w.reload_after).unwrap_or(false) {
+        reload(id);
+    }
+}
+
+struct Watched {
+    id: u32,
+    dir: String,
+    listing: bool,
+    stamp: u64,
+}
+
+static WATCHED: std::sync::Mutex<Vec<Watched>> = std::sync::Mutex::new(Vec::new());
+
+fn folder_stamp(dir: &str, listing: bool) -> u64 {
+    use std::hash::{Hash, Hasher};
+    use std::os::windows::fs::MetadataExt;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    let Ok(m) = std::fs::metadata(dir) else { return 0 };
+    m.last_write_time().hash(&mut h);
+    if listing {
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten().take(2000) {
+            e.file_name().hash(&mut h);
+            if let Ok(m) = e.metadata() {
+                (m.last_write_time(), m.file_size()).hash(&mut h);
+            }
+        }
+    }
+    h.finish() | 1
+}
+
+fn watch_folder(id: u32, loc: &Loc) {
+    use windows::Win32::Storage::FileSystem::{GetDriveTypeW, GetVolumeInformationW};
+    let mut found = None;
+    if let Loc::Fs(dir) = loc {
+        let b = dir.as_bytes();
+        if b.len() > 2 && b[0].is_ascii_alphabetic() && b[1] == b':' {
+            let root = HSTRING::from(format!("{}:\\", b[0] as char));
+            if [2, 3, 6].contains(&unsafe { GetDriveTypeW(&root) }) {
+                let mut fs = [0u16; 32];
+                let _ = unsafe { GetVolumeInformationW(&root, None, None, None, None, Some(&mut fs)) };
+                let listing = util::from_wide(&fs).to_uppercase().contains("FAT");
+                found = Some(Watched { id, dir: dir.clone(), listing, stamp: folder_stamp(dir, listing) });
+            }
+        }
+    }
+    let mut v = WATCHED.lock().unwrap_or_else(|e| e.into_inner());
+    v.retain(|x| x.id != id);
+    v.extend(found);
+}
+
+fn watch() {
+    use windows::Win32::Storage::FileSystem::GetLogicalDrives;
+    if WATCHING.with(|c| c.replace(true)) {
+        return;
+    }
+    std::thread::spawn(|| {
+        let mut drives = unsafe { GetLogicalDrives() };
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let now: Vec<(u32, String, bool, u64)> =
+                WATCHED.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|x| (x.id, x.dir.clone(), x.listing, x.stamp)).collect();
+            for (id, dir, listing, stamp) in now {
+                let s = folder_stamp(&dir, listing);
+                if s == stamp {
+                    continue;
+                }
+                if let Some(x) = WATCHED.lock().unwrap_or_else(|e| e.into_inner()).iter_mut().find(|x| x.id == id && x.dir == dir) {
+                    x.stamp = s;
+                }
+                let _ = slint::invoke_from_event_loop(move || {
+                    let due = with(id, |w| {
+                        let here = matches!(&w.loc, Loc::Fs(d) if *d == dir);
+                        if here && w.ui.get_renaming() >= 0 {
+                            w.reload_after = true;
+                        }
+                        here && w.ui.get_renaming() < 0
+                    });
+                    if due.unwrap_or(false) {
+                        reload(id);
+                    }
+                });
+            }
+            let d = unsafe { GetLogicalDrives() };
+            if d != drives {
+                drives = d;
+                let _ = slint::invoke_from_event_loop(|| {
+                    let ids: Vec<(u32, bool)> = WINS.with(|w| w.borrow().iter().map(|w| (w.id, w.loc.key() == THIS_PC.to_lowercase())).collect());
+                    for (id, this_pc) in ids {
+                        fill_nav(id);
+                        if this_pc {
+                            reload(id);
+                        }
+                    }
+                });
+            }
+        }
     });
 }
 
@@ -869,13 +1050,21 @@ fn row_for(w: &Win, k: usize) -> FileRow {
 }
 
 fn fill_models(w: &mut Win) {
-    if w.ui.get_view() == 0 {
-        let rows: Vec<FileRow> = w.view.iter().map(|&k| row_for(w, k)).collect();
+    if std::mem::take(&mut w.fresh) {
+        w.rows.set_vec(Vec::<FileRow>::new());
+        w.grid.set_vec(Vec::<GridRow>::new());
+        w.ui.set_list_y(0.0);
+        w.ui.set_grid_y(0.0);
+    }
+    let rows: Vec<FileRow> = w.view.iter().map(|&k| row_for(w, k)).collect();
+    if w.rows.row_count() == 0 {
         w.rows.set_vec(rows);
+    } else {
+        util::sync_model(&w.rows, rows);
+    }
+    if w.ui.get_view() == 0 {
         w.grid.set_vec(Vec::<GridRow>::new());
     } else {
-        let rows: Vec<FileRow> = w.view.iter().map(|&k| row_for(w, k)).collect();
-        w.rows.set_vec(rows);
         fill_grid(w);
     }
     update_status(w);
@@ -883,7 +1072,10 @@ fn fill_models(w: &mut Win) {
 
 fn fill_grid(w: &mut Win) {
     let cols = w.ui.get_cols().max(1) as usize;
-    let mut out = Vec::new();
+    let count = w.view.len().div_ceil(cols);
+    while w.grid.row_count() > count {
+        w.grid.remove(w.grid.row_count() - 1);
+    }
     for (r, chunk) in w.view.chunks(cols).enumerate() {
         let cells: Vec<GridCell> = chunk
             .iter()
@@ -893,9 +1085,12 @@ fn fill_grid(w: &mut Win) {
                 GridCell { index: (r * cols + c) as i32, name: row.name, icon: row.icon, has_icon: row.has_icon, selected: row.selected, cut: row.cut }
             })
             .collect();
-        out.push(GridRow { cells: ModelRc::from(Rc::new(VecModel::from(cells))) });
+        let old = w.grid.row_data(r);
+        match old.as_ref().and_then(|o| o.cells.as_any().downcast_ref::<VecModel<GridCell>>()) {
+            Some(m) => util::sync_model(m, cells),
+            None => w.grid.push(GridRow { cells: ModelRc::from(Rc::new(VecModel::from(cells))) }),
+        }
     }
-    w.grid.set_vec(out);
 }
 
 fn refresh_icons(w: &mut Win) {
@@ -958,14 +1153,57 @@ fn update_status(w: &mut Win) {
     w.ui.set_status(s.into());
 }
 
+fn row_shape(w: &Win) -> (f32, usize) {
+    if w.ui.get_view() == 1 { (116.0, w.ui.get_cols().max(1) as usize) } else { (36.0, 1) }
+}
+
+fn scrolled(w: &Win) -> f32 {
+    -if w.ui.get_view() == 1 { w.ui.get_grid_y() } else { w.ui.get_list_y() }
+}
+
+fn set_scroll(w: &Win, to: f32) {
+    let (row_h, cols) = row_shape(w);
+    let y = -to.min(w.view.len().div_ceil(cols) as f32 * row_h - w.ui.get_list_h()).max(0.0);
+    if w.ui.get_view() == 1 {
+        w.ui.set_grid_y(y);
+    } else {
+        w.ui.set_list_y(y);
+    }
+}
+
+fn top_items(w: &Win) -> Option<(Vec<String>, f32)> {
+    let ((row_h, cols), y) = (row_shape(w), scrolled(w));
+    if y < 1.0 {
+        return None;
+    }
+    let first = (y / row_h) as usize;
+    let paths = w.view.iter().skip(first * cols).filter_map(|&k| w.entries.get(k)).map(|e| e.path.clone()).collect();
+    Some((paths, y - first as f32 * row_h))
+}
+
+fn place_of(w: &Win, held: &(Vec<String>, f32)) -> Option<f32> {
+    let (row_h, cols) = row_shape(w);
+    let at: HashMap<&str, usize> = w.view.iter().enumerate().map(|(i, &k)| (w.entries[k].path.as_str(), i)).collect();
+    let pos = held.0.iter().find_map(|p| at.get(p.as_str()))?;
+    Some((pos / cols) as f32 * row_h + held.1)
+}
+
 fn scroll_into_view(w: &mut Win, pos: usize) {
-    let (row_h, top) = if w.ui.get_view() == 0 { (36.0, pos as f32 * 36.0) } else { (116.0, (pos / w.ui.get_cols().max(1) as usize) as f32 * 116.0) };
+    let grid = w.ui.get_view() == 1;
+    let (row_h, top) = if grid { (116.0, (pos / w.ui.get_cols().max(1) as usize) as f32 * 116.0) } else { (36.0, pos as f32 * 36.0) };
     let h = w.ui.get_list_h();
-    let y = -w.ui.get_list_y();
-    if top < y {
-        w.ui.set_list_y(-top);
+    let y = -if grid { w.ui.get_grid_y() } else { w.ui.get_list_y() };
+    let to = if top < y {
+        top
     } else if top + row_h > y + h {
-        w.ui.set_list_y(-(top + row_h - h));
+        top + row_h - h
+    } else {
+        return;
+    };
+    if grid {
+        w.ui.set_grid_y(-to);
+    } else {
+        w.ui.set_list_y(-to);
     }
 }
 
@@ -1089,7 +1327,9 @@ fn item_menu(id: u32, pos: usize) {
     let own: &[&str] = if virtual_loc { &["open", "explore"] } else { &["rename", "delete", "cut", "copy", "open", "explore"] };
     let owner = hwnd(id);
     match shellmenu::show(&paths, &extra, own) {
-        Chosen::Extra(M_NEW_WINDOW) => open_window(Some(&items[0].path)),
+        Chosen::Extra(M_NEW_WINDOW) => {
+            open_window(Some(&items[0].path));
+        }
         Chosen::Extra(M_TERMINAL) => util::terminal(&items[0].path, false),
         Chosen::Extra(M_COPY_PATH) => fileops::set_text(&paths.iter().map(|p| format!("\"{p}\"")).collect::<Vec<_>>().join("\r\n"), owner),
         Chosen::Shell(v) => {
@@ -1211,10 +1451,14 @@ fn run_menu(id: u32, r: u32) {
         B_VIEW_DETAILS | B_VIEW_ICONS => {
             let v = if r == B_VIEW_DETAILS { 0 } else { 1 };
             with(id, |w| w.ui.set_view(v));
-            with(id, |w| w.ui.invoke_view_changed(v));
+            if let Some(ui) = with(id, |w| w.ui.clone_strong()) {
+                ui.invoke_view_changed(v);
+            }
         }
         x if (B_SORT..B_SORT + 4).contains(&x) => {
-            with(id, |w| w.ui.invoke_header_clicked((x - B_SORT) as i32));
+            if let Some(ui) = with(id, |w| w.ui.clone_strong()) {
+                ui.invoke_header_clicked((x - B_SORT) as i32);
+            }
         }
         B_HIDDEN => {
             let h = with(id, |w| {
@@ -1269,6 +1513,13 @@ fn cut_copy(id: u32, cut: bool) {
     });
 }
 
+fn commit_rename(id: u32) {
+    let open = with(id, |w| (w.ui.get_renaming(), w.ui.get_rename_text())).filter(|r| r.0 >= 0);
+    if let Some((i, t)) = open {
+        rename_to(id, i as usize, t.as_str(), false);
+    }
+}
+
 fn begin_rename(id: u32) {
     with(id, |w| {
         if matches!(w.loc, Loc::Shell(..)) {
@@ -1286,21 +1537,36 @@ fn begin_rename(id: u32) {
 }
 
 fn finish_rename(id: u32, pos: usize, text: &str) {
+    rename_to(id, pos, text, true);
+}
+
+fn rename_to(id: u32, pos: usize, text: &str, show: bool) {
     let e = with(id, |w| {
         w.ui.set_renaming(-1);
-        w.view.get(pos).map(|&k| w.entries[k].clone())
+        w.view.get(pos).map(|&k| (k, w.entries[k].clone()))
     })
     .flatten();
-    let Some(e) = e else { return };
-    if text == e.name {
+    let Some((k, e)) = e else { return };
+    if text == e.name || text.trim().is_empty() {
+        reload_if_missed(id);
         return;
     }
     match fileops::rename(&e.path, text) {
         Ok(newp) => {
-            with(id, |w| w.pending_select = Some(newp));
+            with(id, |w| {
+                if let Some(x) = w.entries.get_mut(k) {
+                    x.path = newp.clone();
+                }
+                if show {
+                    w.pending_select = Some(newp);
+                }
+            });
             reload(id);
         }
-        Err(m) => util::message_box("Rename", &m),
+        Err(m) => {
+            util::message_box("Rename", &m);
+            reload_if_missed(id);
+        }
     }
 }
 

@@ -1,0 +1,35 @@
+<local:Page x:Class="ReimaginedOS.IsoBuilder.PcPage"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:local="clr-namespace:ReimaginedOS.IsoBuilder">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Your PC" Style="{StaticResource Headline}" />
+        <TextBlock DockPanel.Dock="Top" Style="{StaticResource BodyText}" Margin="0,4,0,20" Text="Optional. This saves you a few steps after the installation. If the ISO is for another PC, leave the drivers off." />
+        <StackPanel>
+            <CheckBox x:Name="RegionSwitch" Style="{StaticResource SwitchRow}" Checked="Changed" Unchecked="Changed" AutomationProperties.Name="Keyboard, region and time zone from this PC">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Keyboard, region and time zone from this PC" Style="{StaticResource TitleMedium}" />
+                    <TextBlock x:Name="RegionNote" Style="{StaticResource BodyText}" />
+                </StackPanel>
+            </CheckBox>
+            <CheckBox x:Name="DriversSwitch" Style="{StaticResource SwitchRow}" Margin="0,4,0,0" Checked="Changed" Unchecked="Changed" AutomationProperties.Name="Network and storage drivers from this PC">
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Network and storage drivers from this PC" Style="{StaticResource TitleMedium}" />
+                    <TextBlock Style="{StaticResource BodyText}" Text="Turn it on if you install the ISO on this PC. Wi-Fi and LAN work right away, and Windows Setup finds your drive if it needs an Intel RST or RAID driver." />
+                </StackPanel>
+            </CheckBox>
+            <Border Background="{StaticResource SurfaceContainer}" CornerRadius="16" Padding="20,16" Margin="0,4,0,0">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                        <Button x:Name="ClearFolder" Style="{StaticResource TextButton}" Content="Remove" Click="Clear_Click" />
+                        <Button Style="{StaticResource OutlinedButton}" Content="Choose folder" Click="Folder_Click" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Your own driver folder" Style="{StaticResource TitleMedium}" />
+                        <TextBlock x:Name="FolderNote" Style="{StaticResource BodyText}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </StackPanel>
+    </DockPanel>
+</local:Page>

@@ -1,4 +1,4 @@
----
+﻿---
 title: Boot mitigations
 description: 'Boot-level mitigation removal: hypervisor off, memory policy, system process mitigations off'
 privilege: TrustedInstaller

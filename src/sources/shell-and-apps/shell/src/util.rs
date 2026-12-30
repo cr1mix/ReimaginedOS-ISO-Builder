@@ -288,17 +288,13 @@ pub fn message_box(title: &str, text: &str) {
     });
 }
 
-pub fn sync_model<T: Clone + 'static>(m: &slint::VecModel<T>, items: Vec<T>) {
-    use slint::Model;
-    let n = items.len();
-    for (i, it) in items.into_iter().enumerate() {
-        if i < m.row_count() {
-            m.set_row_data(i, it);
-        } else {
-            m.push(it);
-        }
+pub fn open_files_select(path: &str) {
+    unsafe {
+        let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
-    while m.row_count() > n {
-        m.remove(m.row_count() - 1);
+    if let Err(e) = std::process::Command::new(exe_path()).args(["--files", "--select", path]).spawn() {
+        log(&format!("files: {e}"));
     }
 }
+
+pub use ros_common::sync_model;

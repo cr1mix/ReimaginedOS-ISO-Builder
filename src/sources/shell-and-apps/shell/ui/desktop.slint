@@ -158,9 +158,10 @@ export component DesktopWindow inherits Window {
                         single-line: true;
                         horizontal-alignment: center;
                         init => { self.focus(); self.select-all(); }
-                        accepted => { root.rename-done(i, self.text); }
+                        accepted => { root.rename-done(i, self.text); keys.focus(); }
+                        changed has-focus => { if (!self.has-focus && root.renaming == i) { root.rename-done(i, self.text); } }
                         key-pressed(e) => {
-                            if (e.text == Key.Escape) { root.rename-cancelled(); return accept; }
+                            if (e.text == Key.Escape) { root.rename-cancelled(); keys.focus(); return accept; }
                             reject
                         }
                     }

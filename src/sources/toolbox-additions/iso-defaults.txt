@@ -91,3 +91,7 @@ Extras/RTC-In-UTC=off
 # Services section switches (2026-12-18): Balanced runs the playbook's services\disable.yml (DiagTrack, SysMain off)
 Services/DiagTrack=off
 Services/SysMain=off
+# 1.0.5 (playbook 0.3.0)
+Gaming/Windowed-Games=on
+Explorer/Open-To-This-PC=on
+Services/Xbox=off

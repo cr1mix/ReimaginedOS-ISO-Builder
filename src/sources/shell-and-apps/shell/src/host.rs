@@ -2,6 +2,7 @@ use std::cell::{Cell, RefCell};
 
 use windows::core::{w, HSTRING, PCSTR, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress, LoadLibraryW};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
@@ -10,7 +11,7 @@ use windows::Win32::UI::Input::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, RegisterClassW, RegisterShellHookWindow, RegisterWindowMessageW, EVENT_SYSTEM_FOREGROUND, HICON, WM_DISPLAYCHANGE,
-    WM_INPUT, WM_POWERBROADCAST, WM_SETTINGCHANGE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP, WINEVENT_OUTOFCONTEXT, RI_KEY_BREAK,
+    WM_COPYDATA, WM_INPUT, WM_POWERBROADCAST, WM_SETTINGCHANGE, WNDCLASSW, WS_EX_TOOLWINDOW, WS_POPUP, WINEVENT_OUTOFCONTEXT, RI_KEY_BREAK,
 };
 
 use crate::util::log;
@@ -93,6 +94,14 @@ unsafe extern "system" fn host_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
             post(HostEvent::Setting(s));
         }
         WM_POWERBROADCAST => post(HostEvent::Power),
+        WM_COPYDATA if lp.0 != 0 => {
+            let cds = &*(lp.0 as *const COPYDATASTRUCT);
+            if cds.dwData == ros_common::SHOW_IN_FILES && !cds.lpData.is_null() {
+                let p = crate::util::from_wide(std::slice::from_raw_parts(cds.lpData as *const u16, cds.cbData as usize / 2));
+                slint::Timer::single_shot(std::time::Duration::ZERO, move || crate::util::open_files_select(&p));
+                return LRESULT(1);
+            }
+        }
         _ => {}
     }
     DefWindowProcW(h, msg, wp, lp)
@@ -158,6 +167,10 @@ unsafe fn raw_key(lp: LPARAM) {
     } else if down && kb.VKey != 0xFF {
         WIN_ALONE.with(|c| c.set((true, true)));
         let vk = kb.VKey;
+        if vk == 0x20 && up && LAST_COMBO.with(|c| c.replace(0)) != vk {
+            slint::Timer::single_shot(std::time::Duration::ZERO, move || ON_COMBO.with(|c| if let Some(f) = c.borrow().as_ref() { f(vk) }));
+            return;
+        }
         if !up && LAST_COMBO.with(|c| c.replace(vk)) != vk {
             slint::Timer::single_shot(std::time::Duration::ZERO, move || ON_COMBO.with(|c| if let Some(f) = c.borrow().as_ref() { f(vk) }));
         }

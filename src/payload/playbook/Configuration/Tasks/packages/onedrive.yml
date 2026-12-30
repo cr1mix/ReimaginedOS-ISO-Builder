@@ -57,3 +57,4 @@ actions:
     timeout: 120000
     errorAction: Ignore
     option: remove-onedrive
+

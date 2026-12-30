@@ -1,4 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <!-- ReimaginedOS Setup: the full-screen first-logon setup (both editions). .NET Framework 4.8 + WPF ship with
+       Windows, so the app is a few hundred KB with nothing to install. Built by scripts\Build-Setup.ps1. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net48</TargetFramework>

@@ -1,4 +1,5 @@
 ﻿param([ValidateSet('On','Off','Status')][string]$Mode = 'Status')
+
 $ErrorActionPreference = 'SilentlyContinue'
 $k = 'HKCU:\Software\ReimaginedOS\Shell'
 if ($Mode -eq 'Status') {

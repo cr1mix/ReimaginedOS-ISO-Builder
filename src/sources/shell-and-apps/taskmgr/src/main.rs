@@ -50,11 +50,19 @@ struct State {
     cpu_name: String,
     snack_gen: u32,
     rows: Rc<VecModel<ProcRow>>,
+    cards: Rc<VecModel<PerfCard>>,
+    stats: Rc<VecModel<Stat>>,
+    startup_rows: Rc<VecModel<StartupRow>>,
+    service_rows: Rc<VecModel<ServiceRow>>,
     groups: HashMap<String, Vec<u32>>,
     group_path: HashMap<String, String>,
 }
 
 type Shared = Rc<RefCell<State>>;
+
+thread_local! {
+    static APP: RefCell<Option<Shared>> = const { RefCell::new(None) };
+}
 
 fn main() {
     let ui = TaskManagerWindow::new().expect("window");
@@ -63,6 +71,12 @@ fn main() {
     ui.set_elevated(elevated);
     let rows = Rc::new(VecModel::<ProcRow>::default());
     ui.set_procs(ModelRc::from(rows.clone()));
+    let (cards, stats) = (Rc::new(VecModel::<PerfCard>::default()), Rc::new(VecModel::<Stat>::default()));
+    ui.set_cards(ModelRc::from(cards.clone()));
+    ui.set_perf_stats(ModelRc::from(stats.clone()));
+    let (startup_rows, service_rows) = (Rc::new(VecModel::<StartupRow>::default()), Rc::new(VecModel::<ServiceRow>::default()));
+    ui.set_startup(ModelRc::from(startup_rows.clone()));
+    ui.set_services(ModelRc::from(service_rows.clone()));
 
     let sysroot = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into()).to_lowercase();
     let st: Shared = Rc::new(RefCell::new(State {
@@ -85,10 +99,15 @@ fn main() {
         cpu_name: cpu_name(),
         snack_gen: 0,
         rows,
+        cards,
+        stats,
+        startup_rows,
+        service_rows,
         groups: HashMap::new(),
         group_path: HashMap::new(),
     }));
 
+    APP.with(|c| *c.borrow_mut() = Some(st.clone()));
     sample(&st);
     wire(&ui, &st);
     refresh_page(&ui, &st);
@@ -111,6 +130,7 @@ fn main() {
 
     ui.show().expect("show");
     ros_common::style_window(ui.window());
+    ui.invoke_focus_list();
     slint::run_event_loop().expect("event loop");
 }
 
@@ -334,17 +354,12 @@ fn build_procs(ui: &TaskManagerWindow, st: &Shared) {
         }
     }
 
-    let model = s.rows.clone();
-    let same = model.row_count() == rows.len() && rows.iter().enumerate().all(|(i, r)| model.row_data(i).map(|o| o.key == r.key && o.kind == r.kind).unwrap_or(false));
-    if same {
-        for (i, r) in rows.into_iter().enumerate() {
-            if model.row_data(i).as_ref() != Some(&r) {
-                model.set_row_data(i, r);
-            }
-        }
-    } else {
-        model.set_vec(rows);
+    let selected = ui.get_selected().to_string();
+    if !selected.is_empty() && !s.groups.contains_key(&selected) {
+        let left = groups.iter().find(|g| g.key == selected && g.pids.len() == 1).map(|g| format!("p:{}", s.procs[g.pids[0]].pid));
+        ui.set_selected(left.unwrap_or_default().into());
     }
+    ros_common::sync_model(&s.rows, rows);
 
     let m = sys::memory();
     ui.set_total_cpu(format!("{:.0}%", s.total_cpu).into());
@@ -400,10 +415,10 @@ fn build_perf(ui: &TaskManagerWindow, st: &Shared) {
         2 => ("Disk", String::new(), vec![stat("Read + write", fmt_rate(s.disk_rate)), stat("Peak (60 s)", fmt_rate(disk_max))]),
         _ => ("Network", String::new(), vec![stat("Receive", net(s.net_rate.0)), stat("Send", net(s.net_rate.1)), stat("Peak (60 s)", net(net_max))]),
     };
-    ui.set_cards(ModelRc::new(VecModel::from(cards)));
+    ros_common::sync_model(&s.cards, cards);
     ui.set_perf_title(title.into());
     ui.set_perf_model(model.into());
-    ui.set_perf_stats(ModelRc::new(VecModel::from(stats)));
+    ros_common::sync_model(&s.stats, stats);
 }
 
 fn net(bytes_per_s: f64) -> String {
@@ -411,7 +426,7 @@ fn net(bytes_per_s: f64) -> String {
     if bits >= 1e9 { format!("{:.1} Gbps", bits / 1e9) } else if bits >= 1e6 { format!("{:.1} Mbps", bits / 1e6) } else { format!("{:.0} Kbps", bits / 1e3) }
 }
 
-fn build_startup(ui: &TaskManagerWindow, st: &Shared) {
+fn build_startup(st: &Shared) {
     let mut s = st.borrow_mut();
     s.startup = startup::list();
     let entries = s.startup.clone();
@@ -429,12 +444,13 @@ fn build_startup(ui: &TaskManagerWindow, st: &Shared) {
             }
         })
         .collect();
-    ui.set_startup(ModelRc::new(VecModel::from(rows)));
+    ros_common::sync_model(&s.startup_rows, rows);
 }
 
 fn build_services(ui: &TaskManagerWindow, st: &Shared) {
     let mut s = st.borrow_mut();
     let q = ui.get_search().to_lowercase();
+    let selected = usize::try_from(ui.get_service_sel()).ok().and_then(|i| s.services.get(i)).map(|x| x.name.clone());
     s.services = services::list().into_iter().filter(|x| q.is_empty() || x.name.to_lowercase().contains(&q) || x.display.to_lowercase().contains(&q)).collect();
     let rows: Vec<ServiceRow> = s
         .services
@@ -448,14 +464,98 @@ fn build_services(ui: &TaskManagerWindow, st: &Shared) {
             start: services::start_label(x.start_type).into(),
         })
         .collect();
-    ui.set_services(ModelRc::new(VecModel::from(rows)));
+    let sel = selected.and_then(|n| s.services.iter().position(|x| x.name == n)).map(|i| i as i32).unwrap_or(-1);
+    ros_common::sync_model(&s.service_rows, rows);
+    ui.set_service_sel(sel);
+}
+
+fn refresh_services(ui: &TaskManagerWindow, st: &Shared) {
+    if ui.get_page() == 3 {
+        build_services(ui, st);
+    }
+}
+
+fn nav(ui: &TaskManagerWindow, st: &Shared, k: i32) {
+    let page = ui.get_page();
+    let h = ui.get_list_h().max(40.0);
+    let (rows, cur): (Vec<(f32, f32, bool)>, Option<usize>) = {
+        let s = st.borrow();
+        let mut y = 0.0;
+        let mut add = |rh: f32, on: bool| {
+            y += rh;
+            (y - rh, rh, on)
+        };
+        match page {
+            0 => {
+                let sel = ui.get_selected();
+                let v = s.rows.iter().map(|r| if r.kind == 0 { add(44.0, false) } else { add(38.0, true) }).collect();
+                (v, s.rows.iter().position(|r| r.kind != 0 && r.key == sel))
+            }
+            1 => {
+                let n = s.cards.row_count() as i32;
+                if k < 2 && n > 0 {
+                    let i = (ui.get_perf_sel() + if k == 0 { -1 } else { 1 }).clamp(0, n - 1);
+                    drop(s);
+                    ui.set_perf_sel(i);
+                    build_perf(ui, st);
+                }
+                return;
+            }
+            2 => (s.startup_rows.iter().map(|_| add(64.0, false)).collect(), None),
+            _ => (s.service_rows.iter().map(|_| add(40.0, true)).collect(), usize::try_from(ui.get_service_sel()).ok()),
+        }
+    };
+    let total = rows.last().map(|r| r.0 + r.1).unwrap_or(0.0);
+    let lowest = (h - total).min(0.0);
+    let pick: Vec<usize> = (0..rows.len()).filter(|&i| rows[i].2).collect();
+    if pick.is_empty() {
+        let y = ui.get_list_y();
+        let y = match k {
+            0 => y + 64.0,
+            1 => y - 64.0,
+            2 => y + h,
+            3 => y - h,
+            4 => 0.0,
+            _ => lowest,
+        };
+        ui.set_list_y(y.clamp(lowest, 0.0));
+        return;
+    }
+    let step = ((h / 38.0) as usize).saturating_sub(1).max(1);
+    let last = pick.len() - 1;
+    let to = match cur.and_then(|c| pick.iter().position(|&p| p == c)) {
+        None => if k == 5 { last } else { 0 },
+        Some(p) => match k {
+            0 => p.saturating_sub(1),
+            1 => (p + 1).min(last),
+            2 => p.saturating_sub(step),
+            3 => (p + step).min(last),
+            4 => 0,
+            _ => last,
+        },
+    };
+    let i = pick[to];
+    if page == 0 {
+        let key = st.borrow().rows.row_data(i).map(|r| r.key).unwrap_or_default();
+        ui.set_selected(key);
+    } else {
+        ui.set_service_sel(i as i32);
+    }
+    let top = if to == 0 { 0.0 } else { rows[i].0 };
+    let bottom = rows[i].0 + rows[i].1;
+    let y = ui.get_list_y();
+    if top + y < 0.0 {
+        ui.set_list_y(-top);
+    } else if bottom + y > h {
+        ui.set_list_y((h - bottom).clamp(lowest, 0.0));
+    }
 }
 
 fn refresh_page(ui: &TaskManagerWindow, st: &Shared) {
     match ui.get_page() {
         0 => build_procs(ui, st),
         1 => build_perf(ui, st),
-        2 => build_startup(ui, st),
+        2 => build_startup(st),
         _ => build_services(ui, st),
     }
 }
@@ -519,7 +619,11 @@ fn wire(ui: &TaskManagerWindow, st: &Shared) {
     }
 
     on!(on_page_changed, |ui, st, _p: i32| { refresh_page(&ui, st); });
-    on!(on_search_changed, |ui, st, _t: SharedString| { refresh_page(&ui, st); });
+    on!(on_search_changed, |ui, st, _t: SharedString| {
+        ui.set_service_sel(-1);
+        refresh_page(&ui, st);
+    });
+    on!(on_nav, |ui, st, k: i32| { nav(&ui, st, k); });
     on!(on_sort_by, |ui, st, c: i32| {
         if ui.get_sort_col() == c {
             ui.set_sort_desc(!ui.get_sort_desc());
@@ -557,7 +661,7 @@ fn wire(ui: &TaskManagerWindow, st: &Shared) {
     on!(on_open_location, |ui, st| {
         let key = ui.get_selected().to_string();
         if let Some(p) = st.borrow().group_path.get(&key) {
-            let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{p}")).spawn();
+            ros_common::show_in_folder(std::path::Path::new(p));
         }
     });
     on!(on_run_task, |ui, st, cmd: SharedString, admin: bool| {
@@ -585,27 +689,27 @@ fn wire(ui: &TaskManagerWindow, st: &Shared) {
                 snack(&ui, st, "Couldn't change it. Startup apps for all users need administrator rights.".into());
             }
         }
-        build_startup(&ui, st);
+        build_startup(st);
     });
     on!(on_service_action, |ui, st, i: i32, what: SharedString| {
-        let name = st.borrow().services.get(i as usize).map(|x| x.name.clone());
+        let name = usize::try_from(i).ok().and_then(|i| st.borrow().services.get(i).map(|x| x.name.clone()));
         let Some(name) = name else { return };
-        let r = match what.as_str() {
-            "start" => services::control(&name, true),
-            "stop" => services::control(&name, false),
-            _ => services::control(&name, false).and_then(|_| {
-                std::thread::sleep(Duration::from_millis(1500));
-                services::control(&name, true)
-            }),
-        };
-        if let Err(e) = r {
-            snack(&ui, st, format!("{name}: {}", e.trim()));
-        }
+        let (start, stop) = (what != "stop", what != "start");
         let w = ui.as_weak();
-        let s2 = st.clone();
-        slint::Timer::single_shot(Duration::from_millis(800), move || {
+        std::thread::spawn(move || {
+            let r = services::run(&name, stop, start);
+            let _ = slint::invoke_from_event_loop(move || {
+                let (Some(ui), Some(st)) = (w.upgrade(), APP.with(|c| c.borrow().clone())) else { return };
+                if let Err(e) = r {
+                    snack(&ui, &st, format!("{name}: {}", e.trim()));
+                }
+                refresh_services(&ui, &st);
+            });
+        });
+        let (w, st) = (ui.as_weak(), st.clone());
+        slint::Timer::single_shot(Duration::from_millis(250), move || {
             if let Some(ui) = w.upgrade() {
-                build_services(&ui, &s2);
+                refresh_services(&ui, &st);
             }
         });
     });

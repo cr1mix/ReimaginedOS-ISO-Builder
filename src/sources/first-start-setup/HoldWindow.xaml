@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="ReimaginedOS" WindowStyle="None" ResizeMode="NoResize" WindowState="Maximized"
         ShowInTaskbar="False" Background="{StaticResource Bg}" UseLayoutRounding="True">
+
     <Grid>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
             <Image Source="/Assets/wordmark.png" Height="28" HorizontalAlignment="Center" />

@@ -1,4 +1,4 @@
-import { Icons } from "icons.slint";
+﻿import { Icons } from "icons.slint";
 export { Icons }
 
 export global M3 {
@@ -196,7 +196,7 @@ export component TextField inherits Rectangle {
 }
 
 export component Switch inherits Rectangle {
-    in-out property <bool> checked;
+    in property <bool> checked;
     in property <bool> enabled: true;
     callback toggled(bool);
     width: 52px;
@@ -224,7 +224,7 @@ export component Switch inherits Rectangle {
     ta := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
-        clicked => { root.checked = !root.checked; root.toggled(root.checked); }
+        clicked => { root.toggled(!root.checked); }
     }
 }
 
@@ -300,6 +300,7 @@ export component Dialog inherits Rectangle {
 }
 
 export component ScrollArea inherits Rectangle {
+    in property <bool> touch: false;
     in-out property <length> viewport-x <=> fl.content-x;
     in-out property <length> viewport-y <=> fl.content-y;
     in-out property <length> viewport-width <=> fl.content-width;
@@ -308,61 +309,86 @@ export component ScrollArea inherits Rectangle {
     out property <length> visible-height: fl.height;
     clip: true;
 
+    public function show-range(top: length, h: length) {
+        if (top + fl.content-y < 0px) {
+            fl.content-y = min(0px, -top);
+        } else if (top + h + fl.content-y > fl.height) {
+            fl.content-y = min(0px, fl.height - top - h);
+        }
+    }
+
     fl := Flickable {
         width: root.width;
         height: root.height;
-        interactive: false;
+        interactive: root.touch;
+        mouse-drag-pan-enabled: false;
         @children
     }
     if fl.content-height > fl.height: vbar := Rectangle {
-        property <float> frac: fl.height / fl.content-height;
+        property <length> range: fl.content-height - fl.height;
+        property <length> thumb: max(32px, root.height * (fl.height / fl.content-height));
+        property <length> track: max(1px, root.height - self.thumb);
+        property <length> thumb-y: self.track * (-fl.content-y / self.range);
         x: root.width - 10px;
         width: 10px;
         height: root.height;
         vta := TouchArea {
-            property <length> start-y;
-            property <length> start-vp;
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) { self.start-y = self.mouse-y; self.start-vp = fl.content-y; }
+            property <length> grab;
+            function follow() {
+                fl.content-y = max(-vbar.range, min(0px, -vbar.range * ((self.mouse-y - self.grab) / vbar.track)));
             }
-            moved => {
-                if (self.pressed) {
-                    fl.content-y = max(fl.height - fl.content-height, min(0px, self.start-vp - (self.mouse-y - self.start-y) / vbar.frac));
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    if (self.mouse-y >= vbar.thumb-y && self.mouse-y <= vbar.thumb-y + vbar.thumb) {
+                        self.grab = self.mouse-y - vbar.thumb-y;
+                    } else {
+                        self.grab = vbar.thumb / 2;
+                        self.follow();
+                    }
                 }
             }
+            moved => { if (self.pressed) { self.follow(); } }
         }
         Rectangle {
             x: vta.has-hover || vta.pressed ? 2px : 4px;
             width: vta.has-hover || vta.pressed ? 6px : 3px;
-            height: max(32px, root.height * vbar.frac);
-            y: (root.height - self.height) * (-fl.content-y / (fl.content-height - fl.height));
+            height: vbar.thumb;
+            y: vbar.thumb-y;
             border-radius: self.width / 2;
             background: M3.on-surface-variant.with-alpha(vta.pressed ? 0.7 : 0.45);
             animate width, x { duration: M3.short; }
         }
     }
     if fl.content-width > fl.width: hbar := Rectangle {
-        property <float> frac: fl.width / fl.content-width;
+        property <length> range: fl.content-width - fl.width;
+        property <length> thumb: max(32px, root.width * (fl.width / fl.content-width));
+        property <length> track: max(1px, root.width - self.thumb);
+        property <length> thumb-x: self.track * (-fl.content-x / self.range);
         y: root.height - 10px;
         height: 10px;
         width: root.width;
         hta := TouchArea {
-            property <length> start-x;
-            property <length> start-vp;
-            pointer-event(e) => {
-                if (e.kind == PointerEventKind.down) { self.start-x = self.mouse-x; self.start-vp = fl.content-x; }
+            property <length> grab;
+            function follow() {
+                fl.content-x = max(-hbar.range, min(0px, -hbar.range * ((self.mouse-x - self.grab) / hbar.track)));
             }
-            moved => {
-                if (self.pressed) {
-                    fl.content-x = max(fl.width - fl.content-width, min(0px, self.start-vp - (self.mouse-x - self.start-x) / hbar.frac));
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                    if (self.mouse-x >= hbar.thumb-x && self.mouse-x <= hbar.thumb-x + hbar.thumb) {
+                        self.grab = self.mouse-x - hbar.thumb-x;
+                    } else {
+                        self.grab = hbar.thumb / 2;
+                        self.follow();
+                    }
                 }
             }
+            moved => { if (self.pressed) { self.follow(); } }
         }
         Rectangle {
             y: hta.has-hover || hta.pressed ? 2px : 4px;
             height: hta.has-hover || hta.pressed ? 6px : 3px;
-            width: max(32px, root.width * hbar.frac);
-            x: (root.width - self.width) * (-fl.content-x / (fl.content-width - fl.width));
+            width: hbar.thumb;
+            x: hbar.thumb-x;
             border-radius: self.height / 2;
             background: M3.on-surface-variant.with-alpha(hta.pressed ? 0.7 : 0.45);
         }
@@ -374,12 +400,13 @@ export component Tab inherits Rectangle {
     in property <bool> active;
     in property <bool> modified;
     in property <bool> closable: true;
+    in property <bool> show-close: true;
     callback activated;
     callback close;
     height: 40px;
-    min-width: 96px;
-    max-width: 220px;
-    preferred-width: lay.preferred-width;
+    out property <length> natural-width: max(96px, min(220px, lay.preferred-width));
+    min-width: 0px;
+    preferred-width: root.natural-width;
     border-radius: M3.shape-sm;
     StateLayer { border-radius: root.border-radius; hovered: ta.has-hover; pressed: ta.pressed; }
     ta := TouchArea {
@@ -399,7 +426,7 @@ export component Tab inherits Rectangle {
             overflow: elide;
             horizontal-stretch: 1;
         }
-        if root.closable: VerticalLayout {
+        if root.closable && root.show-close: VerticalLayout {
             alignment: center;
             Rectangle {
                 width: 28px;

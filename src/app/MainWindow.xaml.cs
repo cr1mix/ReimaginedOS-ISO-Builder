@@ -36,8 +36,8 @@ namespace ReimaginedOS.IsoBuilder
 
     public partial class MainWindow : Window
     {
-        private static readonly string[] StepNames = { "Edition", "Options", "Windows version", "Check", "Build", "Done" };
-        private static readonly string[] StepIcons = { "\uE80A", "\uE9E9", "\uE896", "\uE9D5", "\uE90F", "\uE73E" };
+        private static readonly string[] StepNames = { "Edition", "Options", "Windows version", "Your PC", "Check", "Build", "Done" };
+        private static readonly string[] StepIcons = { "\uE80A", "\uE9E9", "\uE896", "\uE977", "\uE9D5", "\uE90F", "\uE73E" };
         private readonly Page[] _pages;
         private readonly Session _session = new Session();
         private TaskCompletionSource<bool> _dialog;
@@ -48,7 +48,7 @@ namespace ReimaginedOS.IsoBuilder
         {
             InitializeComponent();
             FitScreen();
-            _pages = new Page[] { new EditionPage(), new CustomPage(), new WindowsPage(), new ReadyPage(), new BuildPage(), new DonePage() };
+            _pages = new Page[] { new EditionPage(), new CustomPage(), new WindowsPage(), new PcPage(), new ReadyPage(), new BuildPage(), new DonePage() };
             foreach (var page in _pages) page.Attach(this, _session);
             for (var i = 0; i < StepNames.Length; i++)
             {

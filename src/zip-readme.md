@@ -6,13 +6,13 @@ Builds a ReimaginedOS ISO on your own PC. The app downloads Windows from Microso
 
 | | Balanced | Extreme | Baremetal |
 |---|---|---|---|
-| ISO size | 4.9 GB | 2.6 GB | 1.7 GB |
+| ISO size | 5.2 GB | 2.9 GB | 1.9 GB |
 | Idle RAM | ~1.5 GB | ~0.9 GB | ~0.9 GB |
 | Idle processes | ~66 | ~49 | ~41 |
 | Windows Update | Yes | No | No |
 | Defender | Yes | No | No |
 
-Sizes and idle figures are from build 26300.9457, installed in a virtual machine with 4 GB of RAM.
+The ISO size of Balanced is from build 26300.9457, those of Extreme and Baremetal are from build 26300.10251. Idle figures are from build 26300.9457, installed in a virtual machine with 4 GB of RAM.
 
 **Extreme and Baremetal are not for beginners.** They have no Windows Update, no Defender and no recovery partition. Pick them only if you can fix Windows yourself.
 
@@ -34,8 +34,10 @@ Windows then calls itself a Custom ISO. **There is no support for custom ISOs, a
 1. Extract the whole zip.
 2. Start `ReimaginedOS ISO Builder.exe`.
 3. Pick an edition, or Custom and your options, then a Windows version. The app downloads the file from Microsoft.
-4. Press **Build the ISO** and wait 30 to 60 minutes. With less than 10 GB of RAM free it can take up to 90 minutes.
-5. Put the ISO on a USB stick with Rufus (untick its Windows customisation options) or Ventoy.
+4. On **Your PC**, choose what the ISO takes over from this PC: keyboard, region and time zone, network and storage drivers, or your own driver folder. All of it is optional.
+5. Press **Build the ISO** and wait 30 to 60 minutes. With less than 10 GB of RAM free it can take up to 90 minutes.
+6. Put the ISO on a USB stick with Rufus (untick its Windows customisation options) or Ventoy.
+7. After installing, open **Post Install** on the desktop. It lists what is left to do on your PC, such as drivers, the refresh rate and game runtimes. Every step is optional.
 
 ## Windows versions
 
@@ -47,7 +49,7 @@ Windows then calls itself a Custom ISO. **There is no support for custom ISOs, a
 | Windows 10 22H2, build 19045.3803 | The Media Creation Tool ESD for Windows 10. For PCs that can't run Windows 11: Microsoft ended free security updates for Windows 10 in October 2025 |
 | My own ISO | An original Microsoft ISO: Windows 11 24H2, 25H2 or 26H2, or Windows 10 22H2. 64-bit, English (United States), with Pro inside. Windows 11 23H2 and older don't work |
 
-ReimaginedOS is made and tested on 26300.9457.
+I tested this release with 26300.9457 (Balanced) and 26300.10251 (all three editions).
 
 If Microsoft's page no longer offers build 26300.9457, the app gets the same build from Microsoft's update servers instead (UUP). It asks api.uupdump.net for the links, and every file has to match the SHA-256 list in `payload\uup`. This takes longer to download and build.
 

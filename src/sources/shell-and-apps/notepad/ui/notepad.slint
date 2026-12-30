@@ -61,22 +61,22 @@ export component NotepadWindow inherits Window {
     changed cursor => { root.cursor-moved(self.cursor); }
 
     function shortcut(e: KeyEvent) -> EventResult {
-        if (e.modifiers.control) {
-            if (e.text == "n" && e.modifiers.shift) { root.new-window(); return accept; }
-            if (e.text == "n" || e.text == "t") { root.new-tab(); return accept; }
-            if (e.text == "o") { root.open(); return accept; }
-            if (e.text == "s" && e.modifiers.shift) { root.save-as(); return accept; }
-            if (e.text == "s") { root.save(); return accept; }
-            if (e.text == "w") { root.close-tab(root.current); return accept; }
-            if (e.text == "f") { root.find-visible = true; root.replace-visible = false; root.focus-find(); return accept; }
-            if (e.text == "h") { root.find-visible = true; root.replace-visible = true; root.focus-find(); return accept; }
-            if (e.text == "g") { root.goto-text = ""; root.dialog = "goto"; return accept; }
+        if (e.modifiers.control && !e.modifiers.alt) {
+            if (e.text.to-lowercase() == "n" && e.modifiers.shift) { root.new-window(); return accept; }
+            if (e.text.to-lowercase() == "n" || e.text.to-lowercase() == "t") { root.new-tab(); return accept; }
+            if (e.text.to-lowercase() == "o") { root.open(); return accept; }
+            if (e.text.to-lowercase() == "s" && e.modifiers.shift) { root.save-as(); return accept; }
+            if (e.text.to-lowercase() == "s") { root.save(); return accept; }
+            if (e.text.to-lowercase() == "w") { root.close-tab(root.current); return accept; }
+            if (e.text.to-lowercase() == "f") { root.find-visible = true; root.replace-visible = false; root.focus-find(); return accept; }
+            if (e.text.to-lowercase() == "h") { root.find-visible = true; root.replace-visible = true; root.focus-find(); return accept; }
+            if (e.text.to-lowercase() == "g") { root.goto-text = ""; root.dialog = "goto"; return accept; }
             if (e.text == "+" || e.text == "=") { root.zoom-by(1); return accept; }
             if (e.text == "-") { root.zoom-by(-1); return accept; }
             if (e.text == "0") { root.zoom-by(0); return accept; }
-            if (e.text == Key.Tab) {
+            if (e.text == Key.Tab || e.text == Key.Backtab) {
                 if (root.tabs.length > 1) {
-                    root.select-tab(e.modifiers.shift ? mod(root.current - 1 + root.tabs.length, root.tabs.length) : mod(root.current + 1, root.tabs.length));
+                    root.select-tab(e.modifiers.shift || e.text == Key.Backtab ? mod(root.current - 1 + root.tabs.length, root.tabs.length) : mod(root.current + 1, root.tabs.length));
                 }
                 return accept;
             }
@@ -99,19 +99,32 @@ export component NotepadWindow inherits Window {
                     padding-top: 6px;
                     padding-bottom: 6px;
                     spacing: 2px;
-                    Rectangle {
+                    strip := Rectangle {
                         horizontal-stretch: 1;
+                        min-width: 0px;
+                        preferred-width: 0px;
                         clip: true;
-                        HorizontalLayout {
-                            alignment: start;
+                        property <length> each: (self.width - 44px) / max(1, root.tabs.length) - 2px;
+                        tab-row := HorizontalLayout {
+                            x: strip.each >= 64px ? 0px : min(0px, strip.width - 44px - (root.current + 1) * 66px);
+                            y: 0;
+                            width: self.preferred-width;
+                            height: strip.height;
                             spacing: 2px;
                             for t[i] in root.tabs: Tab {
+                                width: max(64px, min(self.natural-width, strip.each));
                                 text: t.title;
                                 modified: t.modified;
                                 active: i == root.current;
+                                show-close: i == root.current || strip.each >= 96px;
                                 activated => { root.select-tab(i); }
                                 close => { root.close-tab(i); }
                             }
+                        }
+                        Rectangle {
+                            x: min(strip.width - 40px, max(0px, tab-row.x + tab-row.width + 2px));
+                            width: 40px;
+                            background: M3.surface;
                             IconButton { icon: Icons.add; tooltip: "New tab (Ctrl+N)"; clicked => { root.new-tab(); } }
                         }
                     }

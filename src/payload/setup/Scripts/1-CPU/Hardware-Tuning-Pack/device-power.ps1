@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'SilentlyContinue'
+﻿$ErrorActionPreference = 'SilentlyContinue'
 
 $snapFile = 'C:\ReimaginedOS-ServiceBackup\device-power-changes.txt'
 try { New-Item -ItemType Directory -Force -Path 'C:\ReimaginedOS-ServiceBackup' -ErrorAction SilentlyContinue | Out-Null } catch {}

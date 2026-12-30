@@ -1,4 +1,4 @@
----
+﻿---
 title: Device latency and power-savings sweep
 description: Deep device power-management sweep - stops devices from sleeping mid-use and keeps NVMe/USB paths always awake
 privilege: TrustedInstaller

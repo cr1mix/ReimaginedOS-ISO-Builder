@@ -25,9 +25,9 @@ namespace ReimaginedOS.IsoBuilder
         {
             new Phase("Unpacking Windows", "Taking Windows Pro out of Microsoft's file and opening it for changes.", "Prepare", "Service install image", "Windows updates"),
             new Phase("Removing the extras", "Taking out the apps and features this ISO doesn't need.", "Appx", "Capabilities and features", "Files", "WinRE (slim)", "Extreme: slim", "Baremetal: slim"),
-            new Phase("Adding ReimaginedOS", "Putting in the look, the tools and the first-start setup.", "Branding files", "ToolBox and first boot"),
+            new Phase("Adding ReimaginedOS", "Putting in the look, the tools and the first-start setup.", "Branding files", "ToolBox and first boot", "Drivers"),
             new Phase("Applying the settings", "Writing the privacy and performance settings into the image.", "Offline registry", "Extreme: Defender"),
-            new Phase("Cleaning up", "Removing leftovers to make the image smaller.", "Reserved storage and component cleanup", "Extreme: enable .NET Framework 3.5", "Extreme: strip WinSxS"),
+            new Phase("Cleaning up", "Removing leftovers to make the image smaller.", "Reserved storage and component cleanup", "Enable .NET Framework 3.5", "Extreme: strip WinSxS"),
             new Phase("Compressing", "Packing Windows as small as it goes. This is the slowest part.", "Commit and export"),
             new Phase("Preparing the installer", "Setting up Windows Setup and the boot files.", "boot.wim", "Media tree"),
             new Phase("Writing the ISO", "Saving the finished file.", "ISO")
@@ -66,7 +66,7 @@ namespace ReimaginedOS.IsoBuilder
         public event Action Updated;
         public event Action<string> Output;
 
-        private Builder(Process process, EventWaitHandle cancel, string log, string edition, bool updates)
+        private Builder(Process process, EventWaitHandle cancel, string log, string edition, bool updates, bool drivers)
         {
             _process = process;
             _cancel = cancel;
@@ -75,6 +75,7 @@ namespace ReimaginedOS.IsoBuilder
             _packing = _weights[Packing];
             if (Session.FreeMemoryGb < 10) SlowPacking(true);
             if (updates) { _weights["Prepare"] = 290; _weights["Windows updates"] = 1100; }
+            if (drivers) _weights["Drivers"] = 60;
             _timer.Tick += (s, e) => Poll();
             _timer.Start();
         }
@@ -94,9 +95,9 @@ namespace ReimaginedOS.IsoBuilder
             try
             {
                 var process = Process.Start(new ProcessStartInfo(Process.GetCurrentProcess().MainModule.FileName,
-                    EngineHost.Arguments("All", session.Edition.Name, session.IsoPath, session.WorkFolder, session.Folder, Path.GetFileName(session.OutputIso), log, name, session.Edition.IsCustom ? session.Custom : null))
+                    EngineHost.Arguments("All", session.Edition.Name, session.IsoPath, session.WorkFolder, session.Folder, Path.GetFileName(session.OutputIso), log, name, session.Edition.IsCustom ? session.Custom : null, session.Pc))
                     { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden });
-                Current = new Builder(process, cancel, log, session.EngineBase, session.FromUpdateSet);
+                Current = new Builder(process, cancel, log, session.EngineBase, session.FromUpdateSet, session.Pc.HasDrivers);
                 return null;
             }
             catch (Win32Exception ex)
@@ -238,8 +239,8 @@ namespace ReimaginedOS.IsoBuilder
 
         private static readonly Dictionary<string, Dictionary<string, int>> Weights = new Dictionary<string, Dictionary<string, int>>
         {
-            ["Balanced"] = new Dictionary<string, int> { ["Prepare"] = 120, ["Service install image"] = 10, ["Appx"] = 160, ["Capabilities and features"] = 300, ["Files"] = 25, ["Branding files"] = 2, ["ToolBox and first boot"] = 3, ["Offline registry"] = 3, ["Reserved storage and component cleanup"] = 400, ["Commit and export"] = 1100, ["boot.wim"] = 70, ["Media tree"] = 25, ["ISO"] = 25 },
-            ["Extreme"] = new Dictionary<string, int> { ["Prepare"] = 120, ["Service install image"] = 10, ["Appx"] = 160, ["Capabilities and features"] = 600, ["Files"] = 25, ["Extreme: slim"] = 20, ["Branding files"] = 2, ["ToolBox and first boot"] = 3, ["Offline registry"] = 3, ["Extreme: Defender"] = 2, ["Reserved storage and component cleanup"] = 150, ["Extreme: strip WinSxS"] = 180, ["Commit and export"] = 1050, ["boot.wim"] = 70, ["Media tree"] = 25, ["ISO"] = 25 },
+            ["Balanced"] = new Dictionary<string, int> { ["Prepare"] = 120, ["Service install image"] = 10, ["Appx"] = 160, ["Capabilities and features"] = 300, ["Files"] = 25, ["Branding files"] = 2, ["ToolBox and first boot"] = 3, ["Offline registry"] = 3, ["Reserved storage and component cleanup"] = 400, ["Enable .NET Framework 3.5"] = 60, ["Commit and export"] = 1100, ["boot.wim"] = 70, ["Media tree"] = 25, ["ISO"] = 25 },
+            ["Extreme"] = new Dictionary<string, int> { ["Prepare"] = 120, ["Service install image"] = 10, ["Appx"] = 160, ["Capabilities and features"] = 600, ["Files"] = 25, ["Extreme: slim"] = 20, ["Branding files"] = 2, ["ToolBox and first boot"] = 3, ["Offline registry"] = 3, ["Extreme: Defender"] = 2, ["Reserved storage and component cleanup"] = 150, ["Enable .NET Framework 3.5"] = 60, ["Extreme: strip WinSxS"] = 180, ["Commit and export"] = 1050, ["boot.wim"] = 70, ["Media tree"] = 25, ["ISO"] = 25 },
             ["Baremetal"] = new Dictionary<string, int> { ["Prepare"] = 120, ["Service install image"] = 10, ["Appx"] = 160, ["Capabilities and features"] = 600, ["Files"] = 25, ["Extreme: slim"] = 20, ["Baremetal: slim"] = 30, ["Branding files"] = 2, ["ToolBox and first boot"] = 3, ["Offline registry"] = 3, ["Extreme: Defender"] = 2, ["Reserved storage and component cleanup"] = 150, ["Extreme: strip WinSxS"] = 180, ["Commit and export"] = 1050, ["boot.wim"] = 70, ["Media tree"] = 25, ["ISO"] = 25 }
         };
     }

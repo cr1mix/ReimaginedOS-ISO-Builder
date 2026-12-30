@@ -3,7 +3,6 @@ name = "ros-shell"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-
 [[bin]]
 name = "reimaginedos_shell"
 path = "src/main.rs"

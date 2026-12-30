@@ -14,6 +14,10 @@ namespace ReimaginedOS.IsoBuilder
             ExtraText = "Change folder";
         }
 
+        private string TestedText => Session.Edition.IsCustom ? "Checked against its fingerprint."
+            : Session.Edition.Advanced ? $"Checked against its fingerprint. For this release I tested {Session.Edition.Name} with build 26300.10251."
+            : $"The version I tested {Session.Edition.Name} with, checked against its fingerprint.";
+
         public override void Enter()
         {
             Heading.Text = $"Ready to build {Session.Title}";
@@ -26,9 +30,13 @@ namespace ReimaginedOS.IsoBuilder
             if (Session.Edition.IsCustom) Check(1, $"Custom ISO, starting from {Session.Custom.Base}. No support", Session.Custom.Summary);
 
             Check(Session.Source.Tested ? 0 : 1, Path.GetFileNameWithoutExtension(Session.Source.FileName),
-                Session.Source.Tested ? "The version I tested, checked against its fingerprint." : "I haven't tested every edition with this version. If something breaks, use build 26300.9457.");
+                Session.Source.Tested ? TestedText : "I haven't tested every edition with this version. If something breaks, use build 26300.9457.");
 
             if (Session.Source.Windows10) Check(1, "Windows 10 is out of support", "Microsoft ended free security updates in October 2025. If this PC can run Windows 11, use that.");
+
+            if (Session.Pc.OwnRegion) Check(0, "Keyboard, region and time zone from this PC", $"{Session.Pc.KeyboardText}. {Session.Pc.RegionText}.");
+            if (Session.Pc.OwnDrivers) Check(0, "Drivers from this PC", "Network and storage drivers go into the ISO. Install it on this PC.");
+            if (Session.Pc.DriverFolder != null) Check(0, "Your own drivers", Session.Pc.DriverFolder);
 
             var space = Session.FreeSpace >= Session.SpaceForBuild;
             Check(space ? 0 : 2, $"{Session.Size(Session.FreeSpace)} free on {Session.Folder.Substring(0, 2)}",

@@ -120,6 +120,7 @@ fn create() -> Option<Start> {
         util::open_files(p.as_deref());
     });
     ui.on_tray_clicked(|id, kind| crate::taskbar::tray_clicked(id, kind));
+    ui.on_layout_clicked(crate::switch_layout);
     ui.on_status_clicked(|| {
         let x = right_edge();
         crate::flyouts::toggle_quick_at(crate::flyouts::At::Screen(x));
@@ -243,7 +244,7 @@ fn run_query(q: &str) {
                 }
             })
             .collect();
-        st.results.set_vec(rows);
+        util::sync_model(&st.results, rows);
         st.hits = hits;
         if st.ui.get_selected() as usize >= st.hits.len() {
             st.ui.set_selected(0);
@@ -280,8 +281,9 @@ pub fn set_clock(time: &str, date: &str) {
     });
 }
 
-pub fn set_status(net: i32, vol: i32, bat: i32, charging: bool, tip: &str) {
+pub fn set_status(net: i32, vol: i32, bat: i32, charging: bool, tip: &str, layout: &str) {
     peek(|st| {
+        st.ui.set_layout_name(layout.into());
         st.ui.set_net(net);
         st.ui.set_vol(vol);
         st.ui.set_bat(bat);
@@ -596,9 +598,7 @@ fn reactivate() {
 }
 
 fn open_location(path: &str) {
-    if let Some(d) = std::path::Path::new(path).parent() {
-        util::open_files(Some(&d.to_string_lossy()));
-    }
+    util::open_files_select(path);
 }
 
 pub fn set_clipboard(text: &str) {

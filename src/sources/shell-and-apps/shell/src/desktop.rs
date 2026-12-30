@@ -7,7 +7,7 @@ use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindow, PostMessageW, SetWindowPos, SystemParametersInfoW, GW_HWNDPREV, HWND_BOTTOM, SPI_GETDESKWALLPAPER, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+    GetWindow, PostMessageW, SetWindowPos, SystemParametersInfoW, GW_HWNDNEXT, GW_HWNDPREV, HWND_BOTTOM, SPI_GETDESKWALLPAPER, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
     SWP_NOZORDER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, WINDOWPOS, WM_ACTIVATE, WM_APP, WM_WINDOWPOSCHANGED, WM_WINDOWPOSCHANGING,
 };
 
@@ -154,7 +154,7 @@ pub fn reload() {
                         }
                     })
                     .collect();
-                d.model.set_vec(rows);
+                util::sync_model(&d.model, rows);
                 d.loading = false;
             });
             let pending = with(|d| {
@@ -269,6 +269,21 @@ unsafe extern "system" fn bottom_proc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM,
     DefSubclassProc(h, msg, wp, lp)
 }
 
+pub fn keep_at_bottom() {
+    let Some(h) = hwnd() else { return };
+    unsafe {
+        let mut next = GetWindow(h, GW_HWNDNEXT).ok();
+        while let Some(n) = next.filter(|n| !n.is_invalid()) {
+            if crate::tasks::is_task_window(n) {
+                let _ = SetWindowPos(h, Some(HWND_BOTTOM), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+                log("desktop: a program window was below it, back to the bottom");
+                return;
+            }
+            next = GetWindow(n, GW_HWNDNEXT).ok();
+        }
+    }
+}
+
 fn pin_to_bottom(tries: u32) {
     match hwnd() {
         Some(h) => unsafe {
@@ -307,7 +322,11 @@ pub fn start() {
     ui.on_band_select(|x, y, w, h, rows| band_select(x, y, w, h, rows.max(1) as usize));
     ui.on_background_right_clicked(background_menu);
     ui.on_key(|k, ctrl, shift| key(k.as_str(), ctrl, shift));
-    ui.on_rename_done(|i, t| finish_rename(i as usize, t.as_str()));
+    ui.on_rename_done(|i, t| {
+        if with(|d| d.ui.get_renaming() == i).unwrap_or(false) {
+            finish_rename(i as usize, t.as_str());
+        }
+    });
     ui.on_rename_cancelled(|| {
         with(|d| d.ui.set_renaming(-1));
     });
@@ -556,6 +575,9 @@ fn finish_rename(i: usize, text: &str) {
     })
     .flatten();
     let Some(it) = it else { return };
+    if text.trim().is_empty() || std::path::Path::new(&it.path).file_name().is_some_and(|n| n.to_string_lossy() == text) {
+        return;
+    }
     match fileops::rename(&it.path, text) {
         Ok(_) => reload(),
         Err(e) => {
